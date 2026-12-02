@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -238,14 +239,13 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
               >
                 {/* 4:3 Card Photo Preview */}
                 <div className="relative aspect-[4/3] w-full bg-stone-900 overflow-hidden">
-                  <img
+                  <OptimizedImage
                     src={catImg}
+                    fallback={FALLBACK_CATEGORY_IMG}
                     alt={cat.name}
+                    width={640}
+                    sizes="(min-width: 1024px) 25vw, 50vw"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null
-                      e.currentTarget.src = FALLBACK_CATEGORY_IMG
-                    }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/30 to-transparent" />
                   
@@ -342,9 +342,12 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
 
                 {form.imageUrl ? (
                   <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden border border-stone-200 shadow-sm bg-stone-900 group">
-                    <img
+                    <OptimizedImage
                       src={form.imageUrl}
                       alt="Category Preview"
+                      width={640}
+                      sizes="480px"
+                      loading="eager"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-stone-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">

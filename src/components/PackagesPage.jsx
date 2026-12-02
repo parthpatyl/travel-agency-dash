@@ -5,6 +5,7 @@ import PackageBrochureModal from './PackageBrochureModal'
 import { SmartMarkdown, SmartMarkdownInline } from '../utils/markdownUtils'
 import { formatTravelMarkdown, splitBulletedItems, flattenBulletedItems } from '../utils/markdownHelpers'
 import { validatePrice, validateInteger } from '../utils/validation'
+import OptimizedImage from './OptimizedImage'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -19,7 +20,6 @@ const ShipIcon = ({ className = "w-4 h-4" }) => (
 )
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-const imgUrl = (url) => url?.startsWith('http') ? url : `${API_URL}${url || ''}`
 
 const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
 
@@ -193,8 +193,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
   const [pkgCategory, setPkgCategory] = useState('standard')
   const [pkgSlots, setPkgSlots] = useState('15')
-  const [pkgCardImage, setPkgCardImage] = useState(`${API_URL}/assets/unsplash-pkg-card.jpg`)
-  const [pkgHeroImage, setPkgHeroImage] = useState(`${API_URL}/assets/unsplash-pkg-hero.jpg`)
+  const [pkgCardImage, setPkgCardImage] = useState('/assets/unsplash-pkg-card.webp')
+  const [pkgHeroImage, setPkgHeroImage] = useState('/assets/unsplash-pkg-hero.webp')
   const [pkgInclusions, setPkgInclusions] = useState({
     hotel: true,
     sightseeing: true,
@@ -757,8 +757,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgFormDayTitle('')
     setPkgFormDayDesc('')
     setEditingPkgFormDayIdx(null)
-    setPkgCardImage(`${API_URL}/assets/unsplash-pkg-card.jpg`)
-    setPkgHeroImage(`${API_URL}/assets/unsplash-pkg-hero.jpg`)
+    setPkgCardImage('/assets/unsplash-pkg-card.webp')
+    setPkgHeroImage('/assets/unsplash-pkg-hero.webp')
     setPkgInclusions({
       hotel: true,
       sightseeing: true,
@@ -1742,7 +1742,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Package Image (Cover & Hero)</label>
                       <div className="flex items-center gap-3">
                         <div className="w-16 h-12 rounded-lg bg-stone-100 p-0.5 border border-stone-200 shrink-0 relative overflow-hidden">
-                          <img src={pkgCardImage || pkgHeroImage} alt="Preview" className="w-full h-full object-cover rounded" />
+                          <OptimizedImage src={pkgCardImage || pkgHeroImage} alt="Preview" width={320} sizes="64px" loading="eager" className="w-full h-full object-cover rounded" />
                         </div>
                         <div className="relative overflow-hidden flex-grow">
                           <input
@@ -2655,7 +2655,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Package Image (Cover & Hero)</label>
                         <div className="flex items-center gap-3">
                           <div className="w-16 h-12 rounded-lg bg-stone-100 p-0.5 border border-stone-200 shrink-0 relative overflow-hidden">
-                            <img src={imgUrl(editPkgCardImage || editPkgHeroImage)} alt="Preview" className="w-full h-full object-cover rounded" />
+                            <OptimizedImage src={editPkgCardImage || editPkgHeroImage} alt="Preview" width={320} sizes="64px" loading="eager" className="w-full h-full object-cover rounded" />
                           </div>
                           <div className="relative overflow-hidden flex-grow">
                             <input

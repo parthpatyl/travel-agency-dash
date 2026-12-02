@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { validateEmail, validateName } from '../utils/validation'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const VALID_ROLES = ['admin', 'operations', 'sales', 'owner']
@@ -315,7 +316,7 @@ export default function TeamPage({ addNotification, token, user: currentUser, on
               <div className={`bg-gradient-to-r ${ROLE_BG[user.role] || 'from-stone-500 to-stone-600'} p-5 flex items-center gap-4`}>
                 <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center text-white font-bold text-lg overflow-hidden shrink-0 ring-2 ring-white/30">
                   {user.avatar_url ? (
-                    <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
+                    <OptimizedImage src={user.avatar_url} alt="" width={320} sizes="48px" className="w-full h-full object-cover" />
                   ) : (
                     user.name?.charAt(0) || '?'
                   )}

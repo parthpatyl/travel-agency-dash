@@ -15,7 +15,8 @@ import EnquiriesPage from './components/EnquiriesPage'
 import EnquiryDetailModal from './components/EnquiryDetailModal'
 import AccountSettingsModal from './components/AccountSettingsModal'
 import NavigationPage from './components/NavigationPage'
-import logo from './assets/logo.png'
+import OptimizedImage from './components/OptimizedImage'
+import logo from './assets/logo.webp'
 import { roleHas } from './utils/permissions'
 import { 
   getQueue, 
@@ -1170,7 +1171,7 @@ function App() {
           {/* Logo */}
           <div className="p-6 flex items-center gap-3 border-b border-stone-200/50">
             <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shadow-sm border border-stone-200 bg-white">
-              <img src={logo} alt="KRAFT YOUR TRIP Logo" className="w-full h-full object-contain p-0.5" />
+              <OptimizedImage src={logo} alt="KRAFT YOUR TRIP Logo" loading="eager" disablePlaceholder vercelOptimize={false} className="w-full h-full object-contain p-0.5" />
             </div>
             <div>
               <h1 className="text-sm font-black tracking-tight text-stone-900 uppercase">
@@ -1536,9 +1537,12 @@ function App() {
               >
                 <div className="w-9 h-9 rounded-xl bg-amber-100 p-[1.5px] shadow-sm relative">
                   {user?.avatar_url ? (
-                    <img
+                    <OptimizedImage
                       src={user.avatar_url}
                       alt="User Avatar"
+                      width={320}
+                      sizes="36px"
+                      loading="eager"
                       className="w-full h-full object-cover rounded-[10px]"
                     />
                   ) : (
@@ -1565,9 +1569,12 @@ function App() {
                   <div className="flex items-center gap-3 pb-4 border-b border-stone-100">
                     <div className="w-12 h-12 rounded-xl bg-amber-100 p-[2px] shadow-sm relative">
                       {user?.avatar_url ? (
-                        <img
+                        <OptimizedImage
                           src={user.avatar_url}
                           alt="User Avatar"
+                          width={320}
+                          sizes="48px"
+                          loading="eager"
                           className="w-full h-full object-cover rounded-[10px]"
                         />
                       ) : (

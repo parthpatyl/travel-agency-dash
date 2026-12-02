@@ -2,15 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateName, validateRating, validateInteger, validatePercentage } from '../utils/validation'
+import { DEFAULT_AVATAR_IMAGE } from '../utils/image'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-const DEFAULT_AVATAR = `${API_URL}/assets/default-avatar.png`
-
-const imgUrl = (url) => {
-  if (!url) return DEFAULT_AVATAR
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  return `${API_URL}${url}`
-}
+const DEFAULT_AVATAR = DEFAULT_AVATAR_IMAGE
 
 const MAX_TEXT_LENGTH = 2000
 const defaultForm = { name: '', location: '', avatar: '', rating: 5, text: '', package: '', images: [], role: 'Customer', status: 'approved' }
@@ -450,9 +446,12 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-stone-100 shrink-0 border border-stone-200">
-                    <img
-                      src={imgUrl(t.avatar)}
+                    <OptimizedImage
+                      src={t.avatar}
+                      fallback={DEFAULT_AVATAR}
                       alt={t.name}
+                      width={320}
+                      sizes="40px"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -491,7 +490,7 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
                       onClick={() => { setPreviewSlides(imageList); setPreviewIndex(idx) }}
                       className="w-12 h-12 rounded-lg overflow-hidden bg-stone-100 border border-stone-200 shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
                     >
-                      <img src={url} alt="" className="w-full h-full object-cover" />
+                      <OptimizedImage src={url} alt="" width={320} sizes="48px" className="w-full h-full object-cover" />
                     </button>
                   ))}
                   {imageList.length > 3 && (
@@ -578,9 +577,13 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
                   {/* Avatar Upload */}
                   <div className="flex items-center gap-4 p-4 bg-stone-50/70 border border-stone-200 rounded-xl">
                     <div className="w-14 h-14 rounded-xl bg-stone-100 p-0.5 shadow-inner shrink-0 relative group overflow-hidden border border-stone-200">
-                      <img
-                        src={imgUrl(form.avatar)}
+                      <OptimizedImage
+                        src={form.avatar}
+                        fallback={DEFAULT_AVATAR}
                         alt="Avatar Preview"
+                        width={320}
+                        sizes="56px"
+                        loading="eager"
                         className="w-full h-full object-cover rounded-lg"
                       />
                       {form.avatar && (
@@ -621,7 +624,7 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
                       <div className="flex flex-wrap gap-2.5">
                         {form.images.map((url, idx) => (
                           <div key={idx} className="relative group w-16 h-16 rounded-lg overflow-hidden bg-stone-100 border border-stone-200 shrink-0">
-                            <img src={url} alt={`Slide ${idx + 1}`} className="w-full h-full object-cover" />
+                            <OptimizedImage src={url} alt={`Slide ${idx + 1}`} width={320} sizes="64px" loading="eager" className="w-full h-full object-cover" />
                             <button
                               type="button"
                               onClick={() => removeImage(idx)}
@@ -756,9 +759,11 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
               Close
             </button>
             <div className="relative aspect-video bg-stone-800 rounded-2xl overflow-hidden">
-              <img
+              <OptimizedImage
                 src={previewSlides[previewIndex]}
                 alt={`Slide ${previewIndex + 1}`}
+                width={1200}
+                loading="eager"
                 className="w-full h-full object-contain"
               />
               {previewSlides.length > 1 && (

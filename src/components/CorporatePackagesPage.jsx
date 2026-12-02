@@ -5,6 +5,8 @@ import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import PackageBrochureModal from './PackageBrochureModal'
 import { validatePrice, validateInteger } from '../utils/validation'
+import { DEFAULT_FALLBACK_IMAGE } from '../utils/image'
+import OptimizedImage from './OptimizedImage'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -13,13 +15,7 @@ const PrinterIcon = ({ className = "w-4 h-4" }) => (
 )
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-const DEFAULT_IMAGE = `${API_URL}/assets/unsplash-pkg-card.jpg`
-
-const imgUrl = (url) => {
-  if (!url) return DEFAULT_IMAGE
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  return `${API_URL}${url}`
-}
+const DEFAULT_IMAGE = DEFAULT_FALLBACK_IMAGE
 
 const defaultForm = {
   destination: '',
@@ -321,9 +317,12 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
             }`}>
               <div>
                 <div className="h-44 relative bg-stone-100 overflow-hidden">
-                  <img
-                    src={imgUrl(pkg.imageUrl || pkg.image_url)}
+                  <OptimizedImage
+                    src={pkg.imageUrl || pkg.image_url}
+                    fallback={DEFAULT_IMAGE}
                     alt={pkg.destination}
+                    width={640}
+                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                     className="w-full h-full object-cover"
                   />
                   <span className={`absolute top-3 right-3 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full text-white shadow-sm ${
@@ -475,9 +474,13 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
                       {/* Image Upload Banner */}
                       <div className="flex items-center gap-4 p-4 bg-stone-50/70 border border-stone-200 rounded-xl">
                         <div className="w-20 h-14 rounded-lg bg-stone-100 shadow-inner shrink-0 relative group overflow-hidden border border-stone-200">
-                          <img
-                            src={imgUrl(form.imageUrl)}
+                          <OptimizedImage
+                            src={form.imageUrl}
+                            fallback={DEFAULT_IMAGE}
                             alt="Cover Preview"
+                            width={320}
+                            sizes="80px"
+                            loading="eager"
                             className="w-full h-full object-cover"
                           />
                         </div>

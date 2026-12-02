@@ -1,7 +1,35 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "images": {
+    "sizes": [320, 640, 828, 1200, 1920],
+    "formats": ["image/avif", "image/webp"],
+    "qualities": [75, 85],
+    "minimumCacheTTL": 2592000,
+    "localPatterns": [
+      {
+        "pathname": "/assets/**",
+        "search": ""
+      },
+      {
+        "pathname": "/*.webp",
+        "search": ""
+      }
+    ]
+  },
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!_vercel/|api/).*)",
       "destination": "/index.html"
     }
   ]

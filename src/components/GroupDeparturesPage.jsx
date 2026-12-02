@@ -273,8 +273,8 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
         slots: { booked: 0, total: parseInt(form.slotsTotal) || 20 },
         trend: 'New',
         description: newPkgDescription.trim() || `${newPkgName} scheduled tour package.`,
-        cardImage: `${API_URL_DEFAULT}/assets/unsplash-pkg-card.jpg`,
-        heroImage: `${API_URL_DEFAULT}/assets/unsplash-pkg-hero.jpg`,
+        cardImage: '/assets/unsplash-pkg-card.webp',
+        heroImage: '/assets/unsplash-pkg-hero.webp',
         itinerary: form.itinerary || [],
         isBespoke: false,
         termsAndConditions: form.termsAndConditions

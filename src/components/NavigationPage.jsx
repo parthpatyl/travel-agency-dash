@@ -3,20 +3,21 @@ import { createPortal } from 'react-dom'
 import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { roleHas } from '../utils/permissions'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 const DEFAULT_CAROUSEL_ITEMS = [
-  { id: 'switzerland', name: 'Switzerland', region: 'Europe', search: 'Switzerland', image: '/assets/unsplash-swiss-alps.jpg', tourCount: '2 tours', isActive: true },
+  { id: 'switzerland', name: 'Switzerland', region: 'Europe', search: 'Switzerland', image: '/assets/unsplash-swiss-alps.webp', tourCount: '2 tours', isActive: true },
   { id: 'japan', name: 'Japan', region: 'Asia', search: 'Japan', image: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=400&q=80', tourCount: '3 tours', isActive: true },
-  { id: 'dubai', name: 'Dubai & UAE', region: 'Middle East', search: 'Dubai', image: '/assets/unsplash-dubai.jpg', tourCount: 'Coming soon', isActive: true },
-  { id: 'bali', name: 'Bali & Indo', region: 'Asia', search: 'Bali', image: '/assets/unsplash-bali.jpg', tourCount: '3 tours', isActive: true },
-  { id: 'greece', name: 'Greece', region: 'Europe', search: 'Greece', image: '/assets/unsplash-greece.jpg', tourCount: '2 tours', isActive: true },
-  { id: 'italy', name: 'Italy & Amalfi', region: 'Europe', search: 'Italy', image: '/assets/unsplash-amalfi.jpg', tourCount: '2 tours', isActive: true },
+  { id: 'dubai', name: 'Dubai & UAE', region: 'Middle East', search: 'Dubai', image: '/assets/unsplash-dubai.webp', tourCount: 'Coming soon', isActive: true },
+  { id: 'bali', name: 'Bali & Indo', region: 'Asia', search: 'Bali', image: '/assets/unsplash-bali.webp', tourCount: '3 tours', isActive: true },
+  { id: 'greece', name: 'Greece', region: 'Europe', search: 'Greece', image: '/assets/unsplash-greece.webp', tourCount: '2 tours', isActive: true },
+  { id: 'italy', name: 'Italy & Amalfi', region: 'Europe', search: 'Italy', image: '/assets/unsplash-amalfi.webp', tourCount: '2 tours', isActive: true },
   { id: 'iceland', name: 'Iceland', region: 'Europe', search: 'Iceland', image: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=400&q=80', tourCount: '2 tours', isActive: true },
-  { id: 'kashmir', name: 'Kashmir, India', region: 'India', search: 'Kashmir', image: '/assets/unsplash-kashmir.png', tourCount: '1 tour', isActive: true },
-  { id: 'africa', name: 'Serengeti Safari', region: 'Africa', search: 'Safari', image: '/assets/unsplash-african-safari.jpg', tourCount: '1 tour', isActive: true },
-  { id: 'vietnam', name: 'Vietnam', region: 'Asia', search: 'Vietnam', image: '/assets/unsplash-pkg-card.jpg', tourCount: '3 tours', isActive: true }
+  { id: 'kashmir', name: 'Kashmir, India', region: 'India', search: 'Kashmir', image: '/assets/unsplash-kashmir.webp', tourCount: '1 tour', isActive: true },
+  { id: 'africa', name: 'Serengeti Safari', region: 'Africa', search: 'Safari', image: '/assets/unsplash-african-safari.webp', tourCount: '1 tour', isActive: true },
+  { id: 'vietnam', name: 'Vietnam', region: 'Asia', search: 'Vietnam', image: '/assets/unsplash-pkg-card.webp', tourCount: '3 tours', isActive: true }
 ]
 
 export default function NavigationPage({ token, addNotification, user }) {
@@ -1768,14 +1769,13 @@ export default function NavigationPage({ token, addNotification, user }) {
 
                   {/* Circular image preview */}
                   <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-stone-100 ring-2 ring-stone-200/80 shadow-md my-1 group-hover:scale-105 transition-transform">
-                    <img
+                    <OptimizedImage
                       src={itemImg}
+                      fallback="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80"
                       alt={item.name}
+                      width={320}
+                      sizes="80px"
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null
-                        e.currentTarget.src = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80'
-                      }}
                     />
                   </div>
 
@@ -2547,21 +2547,18 @@ export default function NavigationPage({ token, addNotification, user }) {
 
                 <div className="flex justify-start sm:justify-center gap-5 sm:gap-6 overflow-x-auto pb-4 pt-2 px-2 custom-scrollbar">
                   {carouselItems.filter(item => item.isActive !== false).map((dest, idx) => {
-                    const img = dest.image?.startsWith('http')
-                      ? dest.image
-                      : (dest.image ? `${API_URL}${dest.image.startsWith('/') ? '' : '/'}${dest.image}` : 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80')
+                    const img = dest.image || 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80'
 
                     return (
                       <div key={dest.id || idx} className="group flex flex-col items-center gap-2 shrink-0 min-w-[85px] text-center">
                         <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-stone-100 shadow-md ring-2 ring-stone-200/80 transition-transform group-hover:scale-105">
-                          <img
+                          <OptimizedImage
                             src={img}
+                            fallback="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80"
                             alt={dest.name}
+                            width={320}
+                            sizes="96px"
                             className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null
-                              e.currentTarget.src = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80'
-                            }}
                           />
                           <div className="absolute inset-0 bg-stone-950/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <span className="text-[10px] font-mono font-bold text-white bg-black/60 px-1.5 py-0.5 rounded">
@@ -2618,9 +2615,12 @@ export default function NavigationPage({ token, addNotification, user }) {
                 >
                   {carouselForm.image ? (
                     <>
-                      <img
-                        src={carouselForm.image.startsWith('http') ? carouselForm.image : `${API_URL}${carouselForm.image.startsWith('/') ? '' : '/'}${carouselForm.image}`}
+                      <OptimizedImage
+                        src={carouselForm.image}
                         alt="Preview"
+                        width={320}
+                        sizes="96px"
+                        loading="eager"
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-stone-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] text-white font-bold">

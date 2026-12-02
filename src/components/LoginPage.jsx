@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import logo from '../assets/logo.png'
+import logo from '../assets/logo.webp'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -42,7 +43,7 @@ export default function LoginPage({ onLogin }) {
         <div className="bg-white border border-stone-200 rounded-3xl shadow-xl p-8">
           <div className="text-center mb-8">
             <div className="w-16 h-16 rounded-2xl overflow-hidden mx-auto mb-4 shadow-sm border border-stone-200 bg-white flex items-center justify-center">
-              <img src={logo} alt="KRAFT YOUR TRIP" className="w-full h-full object-contain p-1" />
+              <OptimizedImage src={logo} alt="KRAFT YOUR TRIP" loading="eager" disablePlaceholder vercelOptimize={false} className="w-full h-full object-contain p-1" />
             </div>
             <h1 className="text-lg font-black tracking-tight text-stone-900 uppercase">
               KRAFT YOUR TRIP

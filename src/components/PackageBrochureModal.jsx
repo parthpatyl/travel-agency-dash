@@ -2,15 +2,10 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { SmartMarkdown, SmartMarkdownInline } from '../utils/markdownUtils'
 import { flattenBulletedItems } from '../utils/markdownHelpers'
+import { DEFAULT_FALLBACK_IMAGE } from '../utils/image'
+import OptimizedImage from './OptimizedImage'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-const DEFAULT_IMAGE = `${API_URL}/assets/unsplash-pkg-card.jpg`
-
-const imgUrl = (url) => {
-  if (!url) return DEFAULT_IMAGE
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  return `${API_URL}${url}`
-}
+const DEFAULT_IMAGE = DEFAULT_FALLBACK_IMAGE
 
 const formatINR = (price) =>
   price != null ? `₹${Number(price).toLocaleString('en-IN')}` : ''
@@ -194,10 +189,12 @@ export default function PackageBrochureModal({ pkg, isOpen, onClose, settings = 
 
             {/* Package Title Banner */}
             <div className="relative rounded-2xl overflow-hidden border border-stone-200 shadow-sm bg-stone-900 text-white min-h-[100px] flex flex-col justify-end p-4">
-              <img
-                src={imgUrl(pkg.heroImage || pkg.imageUrl || pkg.cardImage)}
-                onError={(e) => { e.target.src = DEFAULT_IMAGE }}
+              <OptimizedImage
+                src={pkg.heroImage || pkg.imageUrl || pkg.cardImage}
+                fallback={DEFAULT_IMAGE}
                 alt={pkgName}
+                width={1200}
+                loading="eager"
                 className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-overlay"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-900/60 to-transparent" />

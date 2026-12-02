@@ -2,15 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateEmail, validatePhone, validateName, validatePrice } from '../utils/validation'
+import { DEFAULT_AVATAR_IMAGE } from '../utils/image'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-const DEFAULT_AVATAR = `${API_URL}/assets/default-avatar.png`
-
-const imgUrl = (url) => {
-  if (!url) return DEFAULT_AVATAR
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  return `${API_URL}${url}`
-}
+const DEFAULT_AVATAR = DEFAULT_AVATAR_IMAGE
 
 const calculatePassportStatus = (expiresStr) => {
   if (!expiresStr || expiresStr === 'Pending' || expiresStr === 'Not Listed') return 'Pending'
@@ -591,7 +587,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               </button>
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-xl p-0.5 bg-stone-100 shadow-sm shrink-0">
-                  <img src={imgUrl(selectedClient.avatar)} alt={selectedClient.name} className="w-full h-full object-cover rounded-[10px]" />
+                  <OptimizedImage src={selectedClient.avatar} fallback={DEFAULT_AVATAR} alt={selectedClient.name} width={320} sizes="48px" className="w-full h-full object-cover rounded-[10px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -953,7 +949,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               >
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 rounded-xl bg-stone-100 p-0.5 shadow-inner shrink-0">
-                    <img src={imgUrl(client.avatar)} alt={client.name} className="w-full h-full object-cover rounded-[10px]" />
+                    <OptimizedImage src={client.avatar} fallback={DEFAULT_AVATAR} alt={client.name} width={320} sizes="48px" className="w-full h-full object-cover rounded-[10px]" />
                   </div>
                   <div className="space-y-1">
                     <h3 className="text-sm font-bold text-stone-900 leading-tight group-hover:text-amber-700 transition-colors">
@@ -1076,7 +1072,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                 {/* Avatar Upload */}
                 <div className="flex items-center gap-4 p-3.5 bg-stone-50/60 border border-stone-200 rounded-xl">
                   <div className="w-12 h-12 rounded-xl bg-stone-100 p-0.5 shadow-inner shrink-0 relative overflow-hidden">
-                    <img src={newAvatar} alt="Avatar Preview" className="w-full h-full object-cover rounded-[10px]" />
+                    <OptimizedImage src={newAvatar} fallback={DEFAULT_AVATAR} alt="Avatar Preview" width={320} sizes="48px" loading="eager" className="w-full h-full object-cover rounded-[10px]" />
                   </div>
                   <div className="flex-grow">
                     <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Client Photo / Avatar</label>
@@ -1377,7 +1373,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               {/* Avatar Upload */}
               <div className="flex items-center gap-4 p-3 bg-stone-50/50 border border-stone-200 rounded-xl">
                 <div className="w-12 h-12 rounded-xl bg-stone-100 p-0.5 shadow-inner shrink-0 relative group overflow-hidden">
-                  <img src={imgUrl(editAvatar)} alt="Avatar Preview" className="w-full h-full object-cover rounded-[10px]" />
+                  <OptimizedImage src={editAvatar} fallback={DEFAULT_AVATAR} alt="Avatar Preview" width={320} sizes="48px" loading="eager" className="w-full h-full object-cover rounded-[10px]" />
                 </div>
                 <div className="flex-grow">
                   <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Client Photo / Avatar</label>

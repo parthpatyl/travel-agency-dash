@@ -5,14 +5,9 @@ import SaveConfirmationModal from './SaveConfirmationModal'
 import NavigationPage from './NavigationPage'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateEmail, validatePhone, validatePercentage, validateNumber } from '../utils/validation'
+import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-
-const imgUrl = (url) => {
-  if (!url) return ''
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  return `${API_URL}${url}`
-}
 
 export default function SettingsPage({
   settings = {},
@@ -53,7 +48,7 @@ export default function SettingsPage({
   })
 
   const heroSection = settings.heroSection ?? {
-    bgImage: '/photo-1506929562872-bb421503ef21.jpeg',
+    bgImage: '/assets/hero-tropical.webp',
     titleMain: 'Kraft your perfect',
     titleItalic: 'journey.',
     description: "Handcrafted travel to the world's most extraordinary places \nfrom ancient temples in Kyoto to overwater villas in the Maldives. Your escape, designed end-to-end.",
@@ -67,7 +62,7 @@ export default function SettingsPage({
   }
 
   const ctaSection = settings.ctaSection ?? {
-    bgImage: '/assets/unsplash-app-hero.jpg',
+    bgImage: '/assets/unsplash-app-hero.webp',
     badgeText: 'Your Next Chapter',
     heading: 'Ready to start planning your escape?',
     description: 'Get in touch with our expert luxury travel specialists. We will customize every detail of your itinerary to build your perfect journey.',
@@ -301,14 +296,14 @@ export default function SettingsPage({
       badge: 'Our Story',
       title: 'Curating bespoke travel',
       description: "Founded on the belief that travel should be art, KRAFT YOUR TRIP transforms ordinary vacations into masterfully tailored luxury itineraries.",
-      bgImage: '/assets/unsplash-about-hero.jpg'
+      bgImage: '/assets/unsplash-about-hero.webp'
     },
     philosophy: {
       badge: 'Our Philosophy',
       heading: 'Bespoke travel, curated down to the finest detail.',
       p1: "We understand that the true luxury of travel isn't just the 5-star accommodations or private transport — it's the luxury of peace of mind, of deep local experiences, and of memories created without friction.",
       p2: "Whether it is exploring Kyoto's historic shrines in traditional dress, trekking the alpine trails facing the Matterhorn, or floating in a private overwater bungalow in the Maldives, our specialists spend months designing, testing, and perfecting each detail to guarantee a perfect trip.",
-      image: '/assets/unsplash-about-section.jpg'
+      image: '/assets/unsplash-about-section.webp'
     },
     values: [
       { title: 'Bespoke Curation', desc: 'No two journeys are the same. Our luxury travel designers create custom-tailored itineraries to meet your exact desires.', icon: 'Sparkles' },
@@ -1070,11 +1065,12 @@ export default function SettingsPage({
                       return (
                         <div key={idx} className="relative group bg-stone-50 border border-stone-200 rounded-xl p-2 flex flex-col gap-2">
                           <div className="h-28 rounded-lg overflow-hidden bg-stone-200 relative">
-                            <img
-                              src={imgUrl(url)}
+                            <OptimizedImage
+                              src={url}
                               alt={`Slide ${idx + 1}`}
+                              width={640}
+                              sizes="240px"
                               className="w-full h-full object-cover"
-                              onError={(e) => { e.target.style.display = 'none' }}
                             />
                             <span className="absolute top-1.5 left-1.5 px-2 py-0.5 bg-stone-900/70 text-white rounded-md text-[10px] font-bold">
                               {idx === 0 ? 'Primary Slide' : `Slide #${idx + 1}`}
@@ -1283,13 +1279,12 @@ export default function SettingsPage({
                 <label className="block text-xs font-bold text-stone-700 mb-2">CTA Background Image</label>
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div className="w-full sm:w-48 h-24 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 shrink-0">
-                    <img
-                      src={imgUrl(ctaSection.bgImage)}
+                    <OptimizedImage
+                      src={ctaSection.bgImage}
                       alt="CTA Preview"
+                      width={640}
+                      sizes="192px"
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.style.display = 'none'
-                      }}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1401,13 +1396,13 @@ export default function SettingsPage({
                     <div className="flex items-center gap-3">
                       {offerForm.imageUrl ? (
                         <div className="w-16 h-10 rounded border border-stone-200 overflow-hidden shrink-0 bg-stone-100">
-                          <img
-                            src={imgUrl(offerForm.imageUrl)}
+                          <OptimizedImage
+                            src={offerForm.imageUrl}
                             alt="Preview"
+                            width={320}
+                            sizes="64px"
+                            loading="eager"
                             className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.target.style.display = 'none'
-                            }}
                           />
                         </div>
                       ) : null}
@@ -1457,13 +1452,13 @@ export default function SettingsPage({
                 <div key={offer.id} className="p-4 bg-stone-50 border border-stone-200/80 rounded-xl flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {offer.imageUrl && (
-                      <img
-                        src={imgUrl(offer.imageUrl)}
+                      <OptimizedImage
+                        src={offer.imageUrl}
+                        fallback="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80"
                         alt={offer.title}
+                        width={320}
+                        sizes="48px"
                         className="w-12 h-12 object-cover rounded-lg border border-stone-200 shrink-0"
-                        onError={(e) => {
-                          e.target.src = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80'
-                        }}
                       />
                     )}
                     <div className="min-w-0">
@@ -1571,13 +1566,12 @@ export default function SettingsPage({
                 <label className="block text-xs font-bold text-stone-700 mb-2">Banner Background Image</label>
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div className="w-full sm:w-48 h-24 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 shrink-0">
-                    <img
-                      src={imgUrl(aboutSection.banner?.bgImage)}
+                    <OptimizedImage
+                      src={aboutSection.banner?.bgImage}
                       alt="About Hero Preview"
+                      width={640}
+                      sizes="192px"
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.style.display = 'none'
-                      }}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1664,13 +1658,12 @@ export default function SettingsPage({
                 <label className="block text-xs font-bold text-stone-700 mb-2">Section Feature Photograph</label>
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div className="w-full sm:w-48 h-32 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 shrink-0">
-                    <img
-                      src={imgUrl(aboutSection.philosophy?.image)}
+                    <OptimizedImage
+                      src={aboutSection.philosophy?.image}
                       alt="Philosophy Preview"
+                      width={640}
+                      sizes="192px"
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.style.display = 'none'
-                      }}
                     />
                   </div>
                   <div className="space-y-1">
