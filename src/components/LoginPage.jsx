@@ -1029,7 +1029,7 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-stone-900">{inviteInfo.email}</span>
                       <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                        {inviteInfo.role}
+                        {inviteInfo.role === 'admin' ? 'Administrator' : inviteInfo.role}
                       </span>
                     </div>
                     <p className="text-[11px] text-stone-600">
