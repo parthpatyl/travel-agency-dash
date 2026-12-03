@@ -332,6 +332,7 @@ function App() {
         rawSetGroupDepartures(data)
         localStorage.setItem('kraft_cached_group_departures', JSON.stringify(data))
       }
+      localStorage.setItem('kraft_cached_api_url', API_URL)
     } catch (err) {
       console.warn("Failed to fetch fresh data:", err)
     }
@@ -443,30 +444,42 @@ function App() {
     setQueueItems([])
   }
 
-  // Load from cache instantly, then check health and sync
+  // Load from cache instantly (only if cache matches current API_URL), then check health and sync
   useEffect(() => {
     // 1. Initial Cache Fallback Loading — intentional synchronous setState for instant hydration
     /* eslint-disable react-hooks/set-state-in-effect */
-    const cachedClients = localStorage.getItem('kraft_cached_clients')
-    if (cachedClients) rawSetClients(JSON.parse(cachedClients))
-    
-    const cachedPackages = localStorage.getItem('kraft_cached_packages')
-    if (cachedPackages) rawSetPackages(JSON.parse(cachedPackages))
-    
-    const cachedBookings = localStorage.getItem('kraft_cached_bookings')
-    if (cachedBookings) rawSetBookings(JSON.parse(cachedBookings))
-    
-    const cachedSettings = localStorage.getItem('kraft_cached_settings')
-    if (cachedSettings) rawSetSettings(JSON.parse(cachedSettings))
+    const cachedApiUrl = localStorage.getItem('kraft_cached_api_url')
+    if (cachedApiUrl && cachedApiUrl !== API_URL) {
+      localStorage.removeItem('kraft_cached_clients')
+      localStorage.removeItem('kraft_cached_packages')
+      localStorage.removeItem('kraft_cached_bookings')
+      localStorage.removeItem('kraft_cached_settings')
+      localStorage.removeItem('kraft_cached_testimonials')
+      localStorage.removeItem('kraft_cached_corporate_packages')
+      localStorage.removeItem('kraft_cached_group_departures')
+      localStorage.removeItem('kraft_cached_api_url')
+    } else if (cachedApiUrl === API_URL) {
+      const cachedClients = localStorage.getItem('kraft_cached_clients')
+      if (cachedClients) rawSetClients(JSON.parse(cachedClients))
+      
+      const cachedPackages = localStorage.getItem('kraft_cached_packages')
+      if (cachedPackages) rawSetPackages(JSON.parse(cachedPackages))
+      
+      const cachedBookings = localStorage.getItem('kraft_cached_bookings')
+      if (cachedBookings) rawSetBookings(JSON.parse(cachedBookings))
+      
+      const cachedSettings = localStorage.getItem('kraft_cached_settings')
+      if (cachedSettings) rawSetSettings(JSON.parse(cachedSettings))
 
-    const cachedTestimonials = localStorage.getItem('kraft_cached_testimonials')
-    if (cachedTestimonials) rawSetTestimonials(JSON.parse(cachedTestimonials))
+      const cachedTestimonials = localStorage.getItem('kraft_cached_testimonials')
+      if (cachedTestimonials) rawSetTestimonials(JSON.parse(cachedTestimonials))
 
-    const cachedCorporate = localStorage.getItem('kraft_cached_corporate_packages')
-    if (cachedCorporate) rawSetCorporatePackages(JSON.parse(cachedCorporate))
+      const cachedCorporate = localStorage.getItem('kraft_cached_corporate_packages')
+      if (cachedCorporate) rawSetCorporatePackages(JSON.parse(cachedCorporate))
 
-    const cachedDepartures = localStorage.getItem('kraft_cached_group_departures')
-    if (cachedDepartures) rawSetGroupDepartures(JSON.parse(cachedDepartures))
+      const cachedDepartures = localStorage.getItem('kraft_cached_group_departures')
+      if (cachedDepartures) rawSetGroupDepartures(JSON.parse(cachedDepartures))
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
 
     // 2. Perform initial health check and sync queue
