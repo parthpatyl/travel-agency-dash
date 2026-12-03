@@ -268,9 +268,24 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
   }
 
   const handleUpdate = async (id) => {
+    const nameCheck = validateName(editing.name || '')
+    if (!nameCheck.isValid) {
+      addNotification?.(nameCheck.error, 'error')
+      return
+    }
+    const emailCheck = validateEmail(editing.email || '')
+    if (!emailCheck.isValid) {
+      addNotification?.(emailCheck.error, 'error')
+      return
+    }
     try {
-      const body = { role: editing.role }
-      if (editing.name?.trim()) body.name = editing.name
+      const body = {
+        name: editing.name.trim(),
+        email: editing.email.trim().toLowerCase(),
+      }
+      if (editing.originalRole !== 'admin') {
+        body.role = editing.role
+      }
       if (editing.avatar_url !== undefined) body.avatar_url = editing.avatar_url
       const res = await fetch(`${API_URL}/api/users/${id}`, {
         method: 'PUT',
@@ -643,18 +658,37 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
                               (user.name?.charAt(0) || '?').toUpperCase()
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="font-medium text-stone-900 truncate">
-                              {user.name}
-                              {isSelf && <span className="ml-1.5 text-[10px] font-medium text-amber-700">(you)</span>}
+                          {isEditing ? (
+                            <div className="flex flex-col gap-1 min-w-[180px]">
+                              <input
+                                type="text"
+                                value={editing.name}
+                                onChange={e => setEditing({ ...editing, name: e.target.value })}
+                                aria-label={`Edit name for ${user.name}`}
+                                className="h-7 px-2 border border-stone-300 rounded text-xs bg-white outline-none focus:border-amber-500"
+                              />
+                              <input
+                                type="email"
+                                value={editing.email}
+                                onChange={e => setEditing({ ...editing, email: e.target.value })}
+                                aria-label={`Edit email for ${user.name}`}
+                                className="h-7 px-2 border border-stone-300 rounded text-[11px] bg-white outline-none focus:border-amber-500"
+                              />
                             </div>
-                            <div className="text-[11px] text-stone-500 truncate">{user.email}</div>
-                          </div>
+                          ) : (
+                            <div className="min-w-0">
+                              <div className="font-medium text-stone-900 truncate">
+                                {user.name}
+                                {isSelf && <span className="ml-1.5 text-[10px] font-medium text-amber-700">(you)</span>}
+                              </div>
+                              <div className="text-[11px] text-stone-500 truncate">{user.email}</div>
+                            </div>
+                          )}
                         </div>
                       </td>
 
                       <td className="px-3 py-2">
-                        {isEditing ? (
+                        {isEditing && user.role !== 'admin' ? (
                           <select
                             value={editing.role}
                             onChange={e => setEditing({ ...editing, role: e.target.value })}
@@ -664,9 +698,16 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
                             {VALID_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
                           </select>
                         ) : (
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-medium ${ROLE_BADGE_STYLES[user.role] || 'text-stone-600 border-stone-200 bg-stone-50'}`}>
-                            {ROLE_LABELS[user.role] || user.role}
-                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-medium ${ROLE_BADGE_STYLES[user.role] || 'text-stone-600 border-stone-200 bg-stone-50'}`}>
+                              {ROLE_LABELS[user.role] || user.role}
+                            </span>
+                            {user.role === 'admin' && (
+                              <span className="text-[10px] text-stone-400 font-medium" title="Administrator role is immutable with full access">
+                                Full Access
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
 
@@ -715,7 +756,14 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
                           <div className="inline-flex items-center gap-2.5 text-[11px]">
                             <button
                               type="button"
-                              onClick={() => setEditing({ id: user.id, name: user.name, role: user.role, avatar_url: user.avatar_url })}
+                              onClick={() => setEditing({
+                                id: user.id,
+                                name: user.name,
+                                email: user.email,
+                                role: user.role,
+                                originalRole: user.role,
+                                avatar_url: user.avatar_url,
+                              })}
                               className="font-medium text-amber-700 hover:underline cursor-pointer"
                             >
                               Edit
@@ -731,7 +779,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
                               </button>
                             )}
 
-                            {!isSelf && (
+                            {!isSelf && user.role !== 'admin' && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleStatus(user)}

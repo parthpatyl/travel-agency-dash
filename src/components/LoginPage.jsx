@@ -19,6 +19,7 @@ function clearAuthQueryParams() {
     const url = new URL(window.location.href)
     url.searchParams.delete('invite_token')
     url.searchParams.delete('reset_token')
+    url.searchParams.delete('email_change_token')
     window.history.replaceState({}, document.title, url.pathname + url.search + url.hash)
   } catch {
     // ignore in test environments
@@ -133,6 +134,36 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
       })
     return () => { active = false }
   }, [view, inviteToken])
+
+  // Confirm email change token on mount if present (?email_change_token=...)
+  useEffect(() => {
+    const emailChangeToken = readInitialTokenParam('email_change_token')
+    if (!emailChangeToken) return
+    let active = true
+    fetch(`${API_URL}/api/auth/confirm-email-change`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: emailChangeToken }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Email verification link is invalid or expired.')
+        return data
+      })
+      .then((data) => {
+        if (!active) return
+        clearAuthQueryParams()
+        if (data.email) setEmail(data.email)
+        setNotice(data.message || 'Email updated! Please sign in with your new email.')
+      })
+      .catch((err) => {
+        if (active) {
+          clearAuthQueryParams()
+          setError(err.message)
+        }
+      })
+    return () => { active = false }
+  }, [])
 
   const completeAuthSuccess = useCallback((data) => {
     clearAuthQueryParams()

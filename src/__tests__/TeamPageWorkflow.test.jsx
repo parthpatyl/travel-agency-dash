@@ -120,4 +120,22 @@ describe('TeamPage Dense Operator Panel', () => {
       expect(screen.getByText(/Manual Invite Link — Neha Verma/i)).toBeInTheDocument()
     })
   })
+
+  it('keeps Administrator role immutable when editing an admin row', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => MOCK_USERS,
+    })
+
+    render(<TeamPage token="tok" user={{ id: 1, role: 'admin' }} addNotification={vi.fn()} />)
+    await screen.findByText('Aarav Mehta')
+
+    const editButtons = screen.getAllByRole('button', { name: 'Edit' })
+    fireEvent.click(editButtons[0]) // Aarav Mehta (admin)
+
+    expect(screen.getByLabelText(/Edit name for Aarav Mehta/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Edit email for Aarav Mehta/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Edit role for Aarav Mehta/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Full Access')).toBeInTheDocument()
+  })
 })

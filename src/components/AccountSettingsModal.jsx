@@ -6,10 +6,16 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 export default function AccountSettingsModal({ user, onClose, addNotification, onUserUpdated, onLogout }) {
   // Profile update state
   const [name, setName] = useState(user?.name || 'Admin')
-  const [email, setEmail] = useState(user?.email && user.email !== 'admin@kraftyourtrip.com' ? user.email : 'info@kraftyourtrip.com')
   const [profileLoading, setProfileLoading] = useState(false)
   const [profileMsg, setProfileMsg] = useState('')
   const [profileError, setProfileError] = useState('')
+
+  // Verified email change state
+  const currentEmail = user?.email || 'info@kraftyourtrip.com'
+  const [newEmailInput, setNewEmailInput] = useState('')
+  const [emailChangeLoading, setEmailChangeLoading] = useState(false)
+  const [emailChangeMsg, setEmailChangeMsg] = useState('')
+  const [emailChangeError, setEmailChangeError] = useState('')
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('')
@@ -94,11 +100,6 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
       setProfileError(nameCheck.error)
       return
     }
-    const emailCheck = validateEmail(email)
-    if (!emailCheck.isValid) {
-      setProfileError(emailCheck.error)
-      return
-    }
 
     setProfileLoading(true)
     try {
@@ -109,7 +110,7 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
           'Content-Type': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({ name: name.trim(), email: email.trim() })
+        body: JSON.stringify({ name: name.trim() })
       })
 
       const data = await res.json()
@@ -117,16 +118,53 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
         throw new Error(data.error || 'Failed to update profile')
       }
 
-      setProfileMsg('Profile updated successfully!')
+      setProfileMsg('Display name updated successfully!')
       const updatedUser = { ...(user || {}), ...data.user }
       localStorage.setItem('kraft_user', JSON.stringify(updatedUser))
       if (onUserUpdated) onUserUpdated(updatedUser)
-      if (addNotification) addNotification('Profile details updated', 'success')
+      if (addNotification) addNotification('Display name updated', 'success')
     } catch (err) {
       setProfileError(err.message || 'Error updating profile')
       if (addNotification) addNotification(err.message || 'Profile update failed', 'error')
     } finally {
       setProfileLoading(false)
+    }
+  }
+
+  const handleRequestEmailChange = async (e) => {
+    e.preventDefault()
+    setEmailChangeError('')
+    setEmailChangeMsg('')
+
+    const emailCheck = validateEmail(newEmailInput)
+    if (!emailCheck.isValid) {
+      setEmailChangeError(emailCheck.error)
+      return
+    }
+
+    setEmailChangeLoading(true)
+    try {
+      const token = localStorage.getItem('kraft_token')
+      const res = await fetch(`${API_URL}/api/auth/request-email-change`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ newEmail: newEmailInput.trim() })
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to send email verification link')
+      }
+      setEmailChangeMsg(data.message || 'Verification link sent to your new email address.')
+      setNewEmailInput('')
+      if (addNotification) addNotification('Verification email sent to new address', 'success')
+    } catch (err) {
+      setEmailChangeError(err.message || 'Could not request email change')
+      if (addNotification) addNotification(err.message || 'Email change request failed', 'error')
+    } finally {
+      setEmailChangeLoading(false)
     }
   }
 
@@ -233,22 +271,20 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
               <div className="flex items-center gap-2">
                 <h4 className="font-bold text-stone-900 text-sm truncate">{name || 'Administrator'}</h4>
                 <span className="text-[9px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                  {user?.role || 'admin'}
+                  {user?.role === 'admin' ? 'Administrator' : (user?.role || 'admin')}
                 </span>
               </div>
-              <p className="text-xs text-stone-600 font-medium truncate mt-0.5">{email || 'info@kraftyourtrip.com'}</p>
+              <p className="text-xs text-stone-600 font-medium truncate mt-0.5">{currentEmail}</p>
             </div>
           </div>
 
-          {/* Section 1: Update Email & Name */}
-          <form onSubmit={handleProfileUpdate} className="space-y-3.5 pt-1 border-t border-stone-100">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <svg className="w-4 h-4 text-stone-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-                <span className="text-xs font-bold text-stone-800 uppercase tracking-wider">Profile Information</span>
-              </div>
+          {/* Section 1: Update Display Name */}
+          <form onSubmit={handleProfileUpdate} className="space-y-3 pt-1 border-t border-stone-100">
+            <div className="flex items-center gap-1.5">
+              <svg className="w-4 h-4 text-stone-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span className="text-xs font-bold text-stone-800 uppercase tracking-wider">Display Name</span>
             </div>
 
             {profileError && (
@@ -262,8 +298,8 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
+            <div className="flex items-end gap-2.5">
+              <div className="flex-1">
                 <label className="block text-[11px] font-bold text-stone-600 mb-1">Display Name</label>
                 <input
                   type="text"
@@ -273,27 +309,61 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
                   className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 mb-1">Account Email ID</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="info@kraftyourtrip.com"
-                  className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={profileLoading}
-                className="px-4 py-2 text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200 rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200 rounded-xl transition-all disabled:opacity-50 cursor-pointer shrink-0"
               >
-                {profileLoading ? 'Saving Profile...' : 'Save Profile Details'}
+                {profileLoading ? 'Saving...' : 'Save Name'}
               </button>
             </div>
+          </form>
+
+          {/* Section 1b: Change Email via Email Verification */}
+          <form onSubmit={handleRequestEmailChange} className="space-y-3 pt-4 border-t border-stone-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <svg className="w-4 h-4 text-stone-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <span className="text-xs font-bold text-stone-800 uppercase tracking-wider">Change Email via Verification</span>
+              </div>
+            </div>
+
+            {emailChangeError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs">
+                {emailChangeError}
+              </div>
+            )}
+            {emailChangeMsg && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs">
+                {emailChangeMsg}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2.5">
+              <div className="flex-1">
+                <label className="block text-[11px] font-bold text-stone-600 mb-1">New Email Address</label>
+                <input
+                  type="email"
+                  value={newEmailInput}
+                  onChange={(e) => setNewEmailInput(e.target.value)}
+                  placeholder="new-email@kraftyourtrip.com"
+                  className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={emailChangeLoading}
+                className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 rounded-xl transition-all disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {emailChangeLoading ? 'Sending...' : 'Send Verification Link'}
+              </button>
+            </div>
+            <p className="text-[11px] text-stone-400">
+              We&apos;ll send a confirmation link to your new email. Your login email updates once you click it.
+            </p>
           </form>
 
           {/* Section 2: Change Password Form */}
