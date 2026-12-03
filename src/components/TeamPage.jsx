@@ -187,7 +187,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
         setForm({ name: '', email: '', password: '', role: 'operations', avatar_url: '' })
 
         if (created.inviteUrl) {
-          setFallbackInviteLink({ name: created.name, email: created.email, url: created.inviteUrl })
+          setFallbackInviteLink({ name: created.name, email: created.email, url: created.inviteUrl, error: created.emailError || '' })
           addNotification?.(`Account created for ${created.name}. Email unavailable — copy the invite link shown.`, 'warning')
         } else if (payload.mode === 'invite') {
           addNotification?.(`Invitation sent to ${created.email}`, 'success')
@@ -212,7 +212,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         if (data.inviteUrl) {
-          setFallbackInviteLink({ name: user.name, email: user.email, url: data.inviteUrl })
+          setFallbackInviteLink({ name: user.name, email: user.email, url: data.inviteUrl, error: data.emailError || '' })
           addNotification?.('Email delivery unavailable — copy the invite link shown.', 'warning')
         } else {
           addNotification?.(`Invitation resent to ${user.email}`, 'success')
@@ -423,6 +423,11 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
               Dismiss
             </button>
           </div>
+          {fallbackInviteLink.error && (
+            <p className="text-[11px] text-rose-700 font-medium">
+              Email failed: {fallbackInviteLink.error}
+            </p>
+          )}
           <div className="flex items-center gap-2">
             <code className="flex-1 bg-white px-2.5 py-1.5 rounded border border-amber-200 text-[11px] font-mono truncate">
               {fallbackInviteLink.url}
