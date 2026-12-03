@@ -66,13 +66,9 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
     reachable: true,
     dbConnected: true,
     needsAdminSetup: false,
-    setupMode: 'key',
-    adminEmailHint: null,
   })
   const [setupName, setSetupName] = useState('')
-  const [setupKey, setSetupKey] = useState('')
-  const [setupOtpSent, setSetupOtpSent] = useState(false)
-  const [setupOtpCode, setSetupOtpCode] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
 
   // Google Sign-In state
   const [googleClientId, setGoogleClientId] = useState(ENV_GOOGLE_CLIENT_ID)
@@ -104,8 +100,6 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
           reachable: true,
           dbConnected: data.dbConnected !== false,
           needsAdminSetup: Boolean(data.needsAdminSetup),
-          setupMode: data.setupMode || 'key',
-          adminEmailHint: data.adminEmailHint || null,
         })
       })
       .catch(() => {
@@ -422,23 +416,6 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
     }
   }
 
-  const handleRequestAdminSetupOtp = async () => {
-    setError('')
-    setNotice('')
-    setLoading(true)
-    try {
-      const res = await fetch(`${API_URL}/api/auth/admin-setup/request-otp`, { method: 'POST' })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Could not send setup verification code.')
-      setSetupOtpSent(true)
-      setNotice(data.message || 'Verification code sent to your configured ADMIN_EMAIL.')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const handleAdminSetupSubmit = async (e) => {
     e.preventDefault()
     setError('')
@@ -457,11 +434,8 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: setupName.trim(),
-          email: email.trim() || undefined,
+          email: email.trim(),
           password: newPassword,
-          ...(serverConfig.setupMode === 'key'
-            ? { setupKey: setupKey.trim() }
-            : { otpCode: setupOtpCode.trim() }),
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -860,56 +834,8 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
           {view === 'admin-setup' && (
             <form onSubmit={handleAdminSetupSubmit} className="space-y-3.5">
               <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-600 leading-relaxed">
-                {serverConfig.setupMode === 'key'
-                  ? 'Enter your server ADMIN_SETUP_KEY to create the first Administrator account. This setup locks permanently once created.'
-                  : `Verify ownership of your configured ADMIN_EMAIL (${serverConfig.adminEmailHint || 'admin'}) via 6-digit code to create the first Administrator.`}
+                Create your Administrator account. This setup locks permanently once created.
               </div>
-
-              {serverConfig.setupMode === 'email_otp' && (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={handleRequestAdminSetupOtp}
-                    disabled={loading}
-                    className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold rounded-xl transition-colors cursor-pointer"
-                  >
-                    {setupOtpSent ? 'Resend 6-Digit Setup Code' : 'Send 6-Digit Setup Code to Admin Email'}
-                  </button>
-                  {setupOtpSent && (
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                        6-Digit Verification Code
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={setupOtpCode}
-                        onChange={(e) => setSetupOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        placeholder="123456"
-                        className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2 px-3.5 text-sm font-mono tracking-[0.35em] text-center text-stone-900 outline-none"
-                        required
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {serverConfig.setupMode === 'key' && (
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                    Admin Setup Key
-                  </label>
-                  <input
-                    type="password"
-                    value={setupKey}
-                    onChange={(e) => setSetupKey(e.target.value)}
-                    placeholder="Enter ADMIN_SETUP_KEY"
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2 px-3.5 text-xs text-stone-800 outline-none"
-                    required
-                  />
-                </div>
-              )}
 
               <div>
                 <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
@@ -940,11 +866,21 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                  Create Password
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+                    Create Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? 'Hide passwords' : 'Show passwords'}
+                    className="text-[11px] text-stone-400 hover:text-stone-700 font-semibold px-1 cursor-pointer"
+                  >
+                    {showNewPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
                 <input
-                  type="password"
+                  type={showNewPassword ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 8 characters, letters & numbers"
@@ -958,7 +894,7 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
                   Confirm Password
                 </label>
                 <input
-                  type="password"
+                  type={showNewPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
@@ -1028,11 +964,21 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
           {view === 'reset' && (
             <form onSubmit={handleResetSubmit} className="space-y-4">
               <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">
-                  New Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+                    New Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? 'Hide passwords' : 'Show passwords'}
+                    className="text-[11px] text-stone-400 hover:text-stone-700 font-semibold px-1 cursor-pointer"
+                  >
+                    {showNewPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
                 <input
-                  type="password"
+                  type={showNewPassword ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 8 characters, letters & numbers"
@@ -1045,7 +991,7 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
                   Confirm New Password
                 </label>
                 <input
-                  type="password"
+                  type={showNewPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
@@ -1116,11 +1062,21 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                        Create Password
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+                          Create Password
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          aria-label={showNewPassword ? 'Hide passwords' : 'Show passwords'}
+                          className="text-[11px] text-stone-400 hover:text-stone-700 font-semibold px-1 cursor-pointer"
+                        >
+                          {showNewPassword ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
                       <input
-                        type="password"
+                        type={showNewPassword ? 'text' : 'password'}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Min 8 characters, letters & numbers"
@@ -1133,7 +1089,7 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
                         Confirm Password
                       </label>
                       <input
-                        type="password"
+                        type={showNewPassword ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Re-enter password"

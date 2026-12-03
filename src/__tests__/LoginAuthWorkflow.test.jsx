@@ -146,13 +146,13 @@ describe('LoginPage Two-Tab Admin/Employee Auth & Onboarding', () => {
     })
   })
 
-  it('shows First-Time Admin Setup banner when needsAdminSetup is true and completes setup', async () => {
+  it('shows First-Time Admin Setup banner when needsAdminSetup is true and completes setup with Show password toggle', async () => {
     const onLogin = vi.fn()
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url.includes('/api/auth/config')) {
         return Promise.resolve({
           ok: true,
-          json: async () => ({ googleEnabled: false, dbConnected: true, needsAdminSetup: true, setupMode: 'key' }),
+          json: async () => ({ googleEnabled: false, dbConnected: true, needsAdminSetup: true }),
         })
       }
       if (url.includes('/api/auth/admin-setup')) {
@@ -173,10 +173,14 @@ describe('LoginPage Two-Tab Admin/Employee Auth & Onboarding', () => {
     const setupBtn = await screen.findByRole('button', { name: /Set Up First Admin Account/i })
     fireEvent.click(setupBtn)
 
-    fireEvent.change(screen.getByPlaceholderText(/Enter ADMIN_SETUP_KEY/i), { target: { value: 'setup123' } })
+    const pwdInput = screen.getByPlaceholderText(/Min 8 characters/i)
+    expect(pwdInput).toHaveAttribute('type', 'password')
+    fireEvent.click(screen.getByRole('button', { name: /Show passwords/i }))
+    expect(pwdInput).toHaveAttribute('type', 'text')
+
     fireEvent.change(screen.getByPlaceholderText(/Agency Owner/i), { target: { value: 'Founder' } })
     fireEvent.change(screen.getByPlaceholderText(/admin@kraftyourtrip\.com/i), { target: { value: 'founder@kraftyourtrip.com' } })
-    fireEvent.change(screen.getByPlaceholderText(/Min 8 characters/i), { target: { value: 'AdminPass1' } })
+    fireEvent.change(pwdInput, { target: { value: 'AdminPass1' } })
     fireEvent.change(screen.getByPlaceholderText(/Re-enter password/i), { target: { value: 'AdminPass1' } })
     fireEvent.click(screen.getByRole('button', { name: /Create Administrator & Sign In/i }))
 
