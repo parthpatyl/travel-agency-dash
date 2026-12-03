@@ -41,6 +41,12 @@ function getStatus(user, now) {
   if (user.status === 'invited') {
     return { key: 'invited', label: 'Invite Pending', dot: 'bg-amber-500', text: 'text-amber-700' }
   }
+  if (user.status === 'pending_approval') {
+    return { key: 'pending_approval', label: 'Pending Approval', dot: 'bg-sky-500', text: 'text-sky-700' }
+  }
+  if (user.status === 'pending_verification') {
+    return { key: 'pending_verification', label: 'Email Unverified', dot: 'bg-stone-400', text: 'text-stone-600' }
+  }
   const t = ms(user.last_active_at)
   if (t == null) return { key: 'offline', label: 'Offline', dot: 'bg-stone-400', text: 'text-stone-500' }
   const diff = Math.max(0, now - t)
@@ -222,6 +228,24 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
       }
     } catch {
       addNotification?.('Failed to resend invitation', 'error')
+    }
+  }
+
+  const handleApproveUser = async (user) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${user.id}/approve`, {
+        method: 'POST',
+        headers,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setUsers(prev => prev.map(u => u.id === user.id ? { ...u, ...data } : u))
+        addNotification?.(`${user.name} approved and notified by email`, 'success')
+      } else {
+        addNotification?.(data.error || 'Could not approve user', 'error')
+      }
+    } catch {
+      addNotification?.('Failed to approve user', 'error')
     }
   }
 
@@ -572,6 +596,8 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
             <option value="all">All Statuses</option>
             <option value="online">Online</option>
             <option value="invited">Invite Pending</option>
+            <option value="pending_approval">Pending Approval</option>
+            <option value="pending_verification">Email Unverified</option>
             <option value="suspended">Suspended</option>
             <option value="offline">Offline</option>
           </select>
@@ -636,6 +662,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
                   const isSelf = currentUser?.id === user.id
                   const isSuspended = user.is_active === false || user.status === 'suspended'
                   const isInvited = user.status === 'invited' && !isSuspended
+                  const isPendingApproval = (user.status === 'pending_approval' || user.status === 'pending_verification') && !isSuspended
                   const isEditing = editing?.id === user.id
                   const activeSessions = Number(user.active_sessions || 0)
 
@@ -781,6 +808,16 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
                                 className="font-medium text-sky-700 hover:underline cursor-pointer"
                               >
                                 Resend
+                              </button>
+                            )}
+
+                            {isPendingApproval && (
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUser(user)}
+                                className="font-medium text-emerald-700 hover:underline cursor-pointer"
+                              >
+                                Approve
                               </button>
                             )}
 

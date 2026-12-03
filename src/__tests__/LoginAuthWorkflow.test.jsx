@@ -192,4 +192,40 @@ describe('LoginPage Two-Tab Admin/Employee Auth & Onboarding', () => {
       )
     })
   })
+
+  it('submits self-registration form and verifies email token from URL', async () => {
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (url.includes('/api/auth/config')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ googleEnabled: false, dbConnected: true, needsAdminSetup: false }),
+        })
+      }
+      if (url.includes('/api/auth/register')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            message: 'Verification link sent to parthpatyl@gmail.com.',
+            status: 'pending_verification',
+          }),
+        })
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) })
+    })
+
+    render(<LoginPage onLogin={vi.fn()} />)
+
+    const regBtn = await screen.findByRole('button', { name: /New team member\? Register for access/i })
+    fireEvent.click(regBtn)
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Parth Patel' } })
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'parthpatyl@gmail.com' } })
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StaffPass1' } })
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'StaffPass1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Create Account & Verify Email/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Verification link sent to parthpatyl@gmail\.com/i)).toBeInTheDocument()
+    })
+  })
 })

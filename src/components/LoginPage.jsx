@@ -19,6 +19,7 @@ function clearAuthQueryParams() {
     const url = new URL(window.location.href)
     url.searchParams.delete('invite_token')
     url.searchParams.delete('reset_token')
+    url.searchParams.delete('verify_email_token')
     url.searchParams.delete('email_change_token')
     window.history.replaceState({}, document.title, url.pathname + url.search + url.hash)
   } catch {
@@ -27,12 +28,14 @@ function clearAuthQueryParams() {
 }
 
 export default function LoginPage({ onLogin, initialNotice = '' }) {
-  // Url-driven views: 'signin' | 'forgot' | 'reset' | 'invite' | 'admin-setup'
+  // Url-driven views: 'signin' | 'forgot' | 'reset' | 'invite' | 'admin-setup' | 'register' | 'verify-email'
   const [inviteToken, setInviteToken] = useState(() => readInitialTokenParam('invite_token'))
   const [resetToken, setResetToken] = useState(() => readInitialTokenParam('reset_token'))
+  const [verifyEmailToken, setVerifyEmailToken] = useState(() => readInitialTokenParam('verify_email_token'))
   const [view, setView] = useState(() => {
     if (readInitialTokenParam('invite_token')) return 'invite'
     if (readInitialTokenParam('reset_token')) return 'reset'
+    if (readInitialTokenParam('verify_email_token')) return 'verify-email'
     return 'signin'
   })
 
@@ -70,6 +73,13 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
   })
   const [setupName, setSetupName] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
+
+  // Self-registration & email verification state
+  const [registerName, setRegisterName] = useState('')
+  const [registerRole, setRegisterRole] = useState('sales')
+  const [registerSent, setRegisterSent] = useState(false)
+  const [verifyLoading, setVerifyLoading] = useState(() => Boolean(readInitialTokenParam('verify_email_token')))
+  const [verifyResult, setVerifyResult] = useState(null)
 
   // Google Sign-In state
   const [googleClientId, setGoogleClientId] = useState(ENV_GOOGLE_CLIENT_ID)
@@ -110,6 +120,31 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
       })
     return () => { active = false }
   }, [])
+
+  // Validate email verification token on mount if present
+  useEffect(() => {
+    if (view !== 'verify-email' || !verifyEmailToken) return
+    let active = true
+    setVerifyLoading(true)
+    setError('')
+    fetch(`${API_URL}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: verifyEmailToken }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Verification link is invalid or has expired.')
+        if (active) setVerifyResult(data)
+      })
+      .catch((err) => {
+        if (active) setError(err.message)
+      })
+      .finally(() => {
+        if (active) setVerifyLoading(false)
+      })
+    return () => { active = false }
+  }, [view, verifyEmailToken])
 
   // Validate invite token on mount if present
   useEffect(() => {
@@ -479,6 +514,45 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
     }
   }
 
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    if (!registerName.trim()) {
+      setError('Full name is required.')
+      return
+    }
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError('Password must be at least 8 characters and include both letters and numbers.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: registerName.trim(),
+          email: email.trim(),
+          password: newPassword,
+          requestedRole: registerRole,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not complete registration.')
+      setRegisterSent(true)
+      setNotice(data.message || 'Verification email sent. Please check your inbox.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const switchPortal = (mode) => {
     setPortalMode(mode)
     setError('')
@@ -523,13 +597,17 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
             <p className="text-[11px] text-stone-500 font-semibold mt-0.5">
               {view === 'invite'
                 ? 'Team Invitation — Complete Account Setup'
-                : view === 'admin-setup'
-                  ? 'First-Time Setup — Create Administrator'
-                  : view === 'forgot'
-                    ? 'Account Recovery — Reset Password'
-                    : view === 'reset'
-                      ? 'Set a New Password'
-                      : 'Agency Portal — Secure Sign In'}
+                : view === 'verify-email'
+                  ? 'Email Verification'
+                  : view === 'register'
+                    ? 'Team Registration — Request Access'
+                    : view === 'admin-setup'
+                      ? 'First-Time Setup — Create Administrator'
+                      : view === 'forgot'
+                        ? 'Account Recovery — Reset Password'
+                        : view === 'reset'
+                          ? 'Set a New Password'
+                          : 'Agency Portal — Secure Sign In'}
             </p>
           </div>
 
@@ -851,12 +929,28 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
               )}
 
               {/* Contextual Helper Footer */}
-              <div className="pt-2 border-t border-stone-100 text-center text-[10px] text-stone-400">
-                <span>
+              <div className="pt-2 border-t border-stone-100 text-center text-[10px] text-stone-400 space-y-1.5">
+                <span className="block">
                   {portalMode === 'admin'
                     ? 'Restricted to Administrator accounts'
                     : 'Use your invited team email to sign in'}
                 </span>
+                {portalMode === 'employee' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('register')
+                      setRegisterSent(false)
+                      setError('')
+                      setNotice('')
+                      setNewPassword('')
+                      setConfirmPassword('')
+                    }}
+                    className="text-[11px] font-bold text-amber-700 hover:text-amber-800 cursor-pointer"
+                  >
+                    New team member? Register for access &rarr;
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1047,6 +1141,143 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
                 </button>
               )}
             </form>
+          )}
+
+          {/* VIEW 6: SELF-REGISTRATION */}
+          {view === 'register' && (
+            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+              {!registerSent ? (
+                <>
+                  <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-600 leading-relaxed">
+                    We&apos;ll send a verification link to your email. Once verified, an administrator will approve your access.
+                  </div>
+                  <div>
+                    <label htmlFor="register-name" className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      id="register-name"
+                      type="text"
+                      value={registerName}
+                      onChange={(e) => setRegisterName(e.target.value)}
+                      placeholder="Your full name"
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 px-3.5 text-xs text-stone-800 outline-none focus:ring-1 focus:ring-amber-500"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="register-email" className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                      Work Email
+                    </label>
+                    <input
+                      id="register-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@kraftyourtrip.com"
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 px-3.5 text-xs text-stone-800 outline-none focus:ring-1 focus:ring-amber-500"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="register-role" className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                      Requested Role
+                    </label>
+                    <select
+                      id="register-role"
+                      value={registerRole}
+                      onChange={(e) => setRegisterRole(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 px-3.5 text-xs text-stone-800 outline-none focus:ring-1 focus:ring-amber-500"
+                    >
+                      <option value="sales">Sales</option>
+                      <option value="operations">Operations</option>
+                      <option value="owner">Owner (Read-Only)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label htmlFor="register-password" className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="text-[11px] text-stone-400 hover:text-stone-700 font-semibold px-1 cursor-pointer"
+                      >
+                        {showNewPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                    <input
+                      id="register-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min 8 characters, letters & numbers"
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 px-3.5 text-xs text-stone-800 outline-none focus:ring-1 focus:ring-amber-500"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="register-confirm-password" className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                      Confirm Password
+                    </label>
+                    <input
+                      id="register-confirm-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter password"
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 px-3.5 text-xs text-stone-800 outline-none focus:ring-1 focus:ring-amber-500"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+                  >
+                    {loading ? 'Sending Verification Link...' : 'Create Account & Verify Email'}
+                  </button>
+                </>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                  Check your inbox for the verification link. After you verify your email, an administrator will approve your account.
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => { setView('signin'); setError(''); setNotice('') }}
+                className="w-full py-2 text-xs font-bold text-stone-500 hover:text-stone-800 cursor-pointer"
+              >
+                &larr; Back to Sign In
+              </button>
+            </form>
+          )}
+
+          {/* VIEW 7: EMAIL VERIFICATION RESULT */}
+          {view === 'verify-email' && (
+            <div className="space-y-4">
+              {verifyLoading ? (
+                <div className="py-8 text-center text-xs text-stone-500">Verifying your email address...</div>
+              ) : verifyResult ? (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1.5 leading-relaxed">
+                  <p className="font-bold">Email Verified</p>
+                  <p>{verifyResult.message}</p>
+                </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  clearAuthQueryParams()
+                  setVerifyEmailToken(null)
+                  setView('signin')
+                  setError('')
+                }}
+                className="w-full py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              >
+                Back to Sign In
+              </button>
+            </div>
           )}
 
           {/* VIEW 5: ACCEPT INVITATION */}
