@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { validateEmail, validateName } from '../utils/validation'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
-export default function AccountSettingsModal({ user, onClose, addNotification, onUserUpdated }) {
+export default function AccountSettingsModal({ user, onClose, addNotification, onUserUpdated, onLogout }) {
   // Profile update state
   const [name, setName] = useState(user?.name || 'Admin')
   const [email, setEmail] = useState(user?.email && user.email !== 'admin@kraftyourtrip.com' ? user.email : 'info@kraftyourtrip.com')
@@ -21,6 +21,68 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
   const [pwdLoading, setPwdLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
+
+  // Active Sessions state
+  const [sessions, setSessions] = useState([])
+  const [sessionsLoading, setSessionsLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    const token = localStorage.getItem('kraft_token')
+    fetch(`${API_URL}/api/auth/sessions`, {
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setSessions(data.sessions || [])
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setSessionsLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const handleRevokeSession = async (sessionId, isCurrent) => {
+    try {
+      const token = localStorage.getItem('kraft_token')
+      const res = await fetch(`${API_URL}/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+      })
+      if (res.ok) {
+        if (isCurrent) {
+          onClose?.()
+          onLogout?.()
+          return
+        }
+        setSessions(prev => prev.filter(s => s.id !== sessionId))
+        addNotification?.('Device session signed out', 'info')
+      }
+    } catch {
+      addNotification?.('Could not sign out device', 'error')
+    }
+  }
+
+  const handleLogoutOthers = async () => {
+    try {
+      const token = localStorage.getItem('kraft_token')
+      const res = await fetch(`${API_URL}/api/auth/logout-all`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ keepCurrent: true }),
+      })
+      if (res.ok) {
+        setSessions(prev => prev.filter(s => s.isCurrent))
+        addNotification?.('All other devices have been signed out', 'success')
+      }
+    } catch {
+      addNotification?.('Could not sign out other devices', 'error')
+    }
+  }
 
   const handleProfileUpdate = async (e) => {
     e.preventDefault()
@@ -356,6 +418,61 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
               </button>
             </div>
           </form>
+
+          {/* Section 3: Active Sessions & Devices */}
+          <div className="space-y-3 pt-4 border-t border-stone-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <svg className="w-4 h-4 text-stone-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <span className="text-xs font-bold text-stone-800 uppercase tracking-wider">Active Sessions</span>
+              </div>
+              {sessions.filter(s => !s.isCurrent).length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleLogoutOthers}
+                  className="text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                >
+                  Sign out other devices
+                </button>
+              )}
+            </div>
+
+            {sessionsLoading ? (
+              <p className="text-[11px] text-stone-400">Loading active sessions...</p>
+            ) : sessions.length === 0 ? (
+              <p className="text-[11px] text-stone-400">No active database-tracked sessions found.</p>
+            ) : (
+              <div className="space-y-2">
+                {sessions.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/70">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-stone-800 truncate">{s.device_label || 'Browser Session'}</span>
+                        {s.isCurrent && (
+                          <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Current</span>
+                        )}
+                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-stone-200/70 text-stone-600">
+                          {s.portal_mode === 'admin' ? 'Admin' : 'Staff'}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-stone-500 mt-0.5">
+                        {s.ip_address ? `${s.ip_address} • ` : ''}Last used {s.last_used_at ? new Date(s.last_used_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'recently'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeSession(s.id, s.isCurrent)}
+                      className="text-[11px] font-bold text-stone-500 hover:text-rose-600 cursor-pointer shrink-0"
+                    >
+                      {s.isCurrent ? 'Log out' : 'Revoke'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -167,8 +167,9 @@ function App() {
     const targetPath = currentRoute.enquiryId 
       ? `/enquiries/${currentRoute.enquiryId}`
       : (TAB_PATH_MAP[currentRoute.tab] || `/${currentRoute.tab}`)
+    const search = window.location.search || ''
 
-    window.history.replaceState({ tab: currentRoute.tab, enquiryId: currentRoute.enquiryId }, '', targetPath)
+    window.history.replaceState({ tab: currentRoute.tab, enquiryId: currentRoute.enquiryId }, '', `${targetPath}${search}`)
 
     const handlePopState = (e) => {
       const route = getInitialRoute()
@@ -189,6 +190,7 @@ function App() {
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [authNotice, setAuthNotice] = useState('')
   
   const authHeaders = useCallback(() => ({
     'Content-Type': 'application/json',
@@ -338,33 +340,109 @@ function App() {
     }
   }
 
-  // Session restore on mount
+  const refreshAuthSession = useCallback(async () => {
+    const savedRefresh = localStorage.getItem('kraft_refresh_token')
+    if (!savedRefresh) return { ok: false, status: 401 }
+    try {
+      const res = await fetch(`${API_URL}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: savedRefresh }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setToken(data.token)
+        setUser(data.user)
+        localStorage.setItem('kraft_token', data.token)
+        if (data.refreshToken) {
+          localStorage.setItem('kraft_refresh_token', data.refreshToken)
+        }
+        localStorage.setItem('kraft_user', JSON.stringify(data.user))
+        return { ok: true, data }
+      }
+      const errData = await res.json().catch(() => ({}))
+      return { ok: false, status: res.status, error: errData.error }
+    } catch {
+      return { ok: false, status: 0 }
+    }
+  }, [])
+
+  // Session restore on mount (supports access token + rotating refresh token)
   useEffect(() => {
     (async () => {
       const savedToken = localStorage.getItem('kraft_token')
-      if (!savedToken) {
+      const savedRefresh = localStorage.getItem('kraft_refresh_token')
+      if (!savedToken && !savedRefresh) {
         setAuthLoading(false)
         return
       }
       try {
-        const res = await fetch(`${API_URL}/api/auth/me`, {
-          headers: { 'Authorization': `Bearer ${savedToken}` },
-        })
-        if (res.ok) {
-          const data = await res.json()
-          setToken(savedToken)
-          setUser(data.user)
-        } else {
+        if (savedToken) {
+          const res = await fetch(`${API_URL}/api/auth/me`, {
+            headers: { 'Authorization': `Bearer ${savedToken}` },
+          })
+          if (res.ok) {
+            const data = await res.json()
+            setToken(savedToken)
+            setUser(data.user)
+            setAuthLoading(false)
+            return
+          }
+          if (res.status === 403) {
+            const errData = await res.json().catch(() => ({}))
+            localStorage.removeItem('kraft_token')
+            localStorage.removeItem('kraft_refresh_token')
+            localStorage.removeItem('kraft_user')
+            if (errData.error) setAuthNotice(errData.error)
+            setAuthLoading(false)
+            return
+          }
+        }
+
+        // Access token missing or 401 -> try rotating refresh token
+        const refreshed = await refreshAuthSession()
+        if (!refreshed.ok && (refreshed.status === 401 || refreshed.status === 403)) {
           localStorage.removeItem('kraft_token')
+          localStorage.removeItem('kraft_refresh_token')
           localStorage.removeItem('kraft_user')
+          if (refreshed.error) setAuthNotice(refreshed.error)
         }
       } catch {
-        // Not authenticated — stay logged out
+        // Offline or unreachable — stay logged out
       } finally {
         setAuthLoading(false)
       }
     })()
-  }, [])
+  }, [refreshAuthSession])
+
+  // Proactive 10-minute access-token refresh & immediate kick-out if session revoked/suspended
+  useEffect(() => {
+    if (!user) return
+    const runRefresh = async () => {
+      const savedRefresh = localStorage.getItem('kraft_refresh_token')
+      if (!savedRefresh) return
+      const result = await refreshAuthSession()
+      if (!result.ok && (result.status === 401 || result.status === 403)) {
+        setUser(null)
+        setToken(null)
+        localStorage.removeItem('kraft_token')
+        localStorage.removeItem('kraft_refresh_token')
+        localStorage.removeItem('kraft_user')
+        setAuthNotice(result.error || 'Your session ended. Please sign in again.')
+      }
+    }
+    const interval = setInterval(runRefresh, 10 * 60 * 1000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        runRefresh()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [user, refreshAuthSession])
 
   const tokenRef = useRef(token)
   useEffect(() => { tokenRef.current = token }, [token])
@@ -419,10 +497,14 @@ function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleLogin = (userData, token) => {
+  const handleLogin = (userData, token, sessionMeta = {}) => {
+    setAuthNotice('')
     setUser(userData)
     setToken(token)
     localStorage.setItem('kraft_token', token)
+    if (sessionMeta?.refreshToken) {
+      localStorage.setItem('kraft_refresh_token', sessionMeta.refreshToken)
+    }
     localStorage.setItem('kraft_user', JSON.stringify(userData))
   }
 
@@ -439,6 +521,7 @@ function App() {
     setToken(null)
     setNotificationsList([])
     localStorage.removeItem('kraft_token')
+    localStorage.removeItem('kraft_refresh_token')
     localStorage.removeItem('kraft_user')
     clearQueue()
     setQueueItems([])
@@ -1167,7 +1250,7 @@ function App() {
   }
 
   if (!user) {
-    return <LoginPage onLogin={handleLogin} />
+    return <LoginPage onLogin={handleLogin} initialNotice={authNotice} />
   }
 
   return (
@@ -2266,6 +2349,7 @@ function App() {
           onClose={() => setShowAccountSettingsModal(false)}
           addNotification={addNotification}
           onUserUpdated={(updatedUser) => setUser(updatedUser)}
+          onLogout={handleLogout}
         />
       )}
     </div>
