@@ -1805,7 +1805,7 @@ export default function NavigationPage({ token, addNotification, user }) {
                   </span>
 
                   <span className="text-[10px] text-stone-400 font-mono mt-1">
-                    {item.tourCount || 'Dynamic count'}
+                    Synced from packages
                   </span>
                 </div>
 
@@ -2581,12 +2581,12 @@ export default function NavigationPage({ token, addNotification, user }) {
                           />
                           <div className="absolute inset-0 bg-stone-950/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <span className="text-[10px] font-mono font-bold text-white bg-black/60 px-1.5 py-0.5 rounded">
-                              {dest.tourCount || '2 tours'}
+                              Synced
                             </span>
                           </div>
                         </div>
                         <span className="text-xs font-semibold text-stone-800 leading-tight">{dest.name}</span>
-                        <span className="text-[10px] text-stone-400 font-mono">{dest.tourCount || 'Explore'}</span>
+                        <span className="text-[10px] text-stone-400 font-mono">Auto-synced</span>
                       </div>
                     )
                   })}
@@ -2721,15 +2721,8 @@ export default function NavigationPage({ token, addNotification, user }) {
                 </div>
               </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider">Tour Count / Status Badge</label>
-                <input
-                  type="text"
-                  value={carouselForm.tourCount}
-                  onChange={e => setCarouselForm({ ...carouselForm, tourCount: e.target.value })}
-                  placeholder="e.g. 2 tours or Coming soon (leave blank for auto)"
-                  className="w-full mt-1 px-3 py-2 border border-stone-200 rounded-xl text-xs outline-none focus:border-amber-500"
-                />
+              <div className="rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-[11px] text-stone-500">
+                <span className="font-semibold text-stone-700">Tour Count:</span> Synced automatically from active packages (&ldquo;Coming soon&rdquo; when 0).
               </div>
 
               <div className="flex items-center gap-2 pt-1">
