@@ -15,6 +15,7 @@ import EnquiriesPage from './components/EnquiriesPage'
 import EnquiryDetailModal from './components/EnquiryDetailModal'
 import AccountSettingsModal from './components/AccountSettingsModal'
 import NavigationPage from './components/NavigationPage'
+import NotificationCenter, { CriticalAlertBanner } from './components/NotificationCenter'
 import OptimizedImage from './components/OptimizedImage'
 import logo from './assets/logo.webp'
 import { roleHas } from './utils/permissions'
@@ -202,6 +203,7 @@ function App() {
   const [showProfile, setShowProfile] = useState(false)
   const [showAccountSettingsModal, setShowAccountSettingsModal] = useState(false)
   const [notificationsList, setNotificationsList] = useState([])
+  const [dismissedCriticalIds, setDismissedCriticalIds] = useState([])
   const [toasts, setToasts] = useState([])
   const [selectedClientIdForCRM, setSelectedClientIdForCRM] = useState(null)
   const [bookingDraft, setBookingDraft] = useState(null)
@@ -1522,104 +1524,24 @@ function App() {
               )}
             </div>
 
-            {/* Notifications Button */}
-            <div className="relative" ref={notifRef}>
-              <button
-                onClick={() => {
-                  setShowNotifications(!showNotifications)
-                  setShowProfile(false)
-                  setShowStatusDropdown(false)
-                }}
-                className={`relative p-2 bg-white border border-stone-200 rounded-xl transition-all duration-300 shadow-sm ${
-                  showNotifications ? 'text-amber-700 bg-amber-50 border-amber-300' : 'text-stone-500 hover:text-stone-800 hover:bg-stone-50'
-                }`}
-                title="Notifications"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-amber-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center border border-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Notifications Dropdown Card */}
-              {showNotifications && (
-                <div className="absolute right-0 mt-3.5 w-80 bg-white border border-stone-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                  <div className="p-4 border-b border-stone-100 flex items-center justify-between">
-                    <h5 className="font-bold text-stone-900 text-xs">Recent Updates</h5>
-                    <div className="flex items-center gap-3">
-                      {unreadCount > 0 && (
-                        <button
-                          onClick={markAllRead}
-                          className="text-[10px] text-amber-700 hover:text-amber-600 font-bold cursor-pointer"
-                        >
-                          Mark all as read
-                        </button>
-                      )}
-                      {notificationsList.length > 0 && (
-                        <button
-                          onClick={clearAllNotifications}
-                          className="text-[10px] text-rose-600 hover:text-rose-500 font-bold cursor-pointer"
-                        >
-                          Clear all
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="divide-y divide-stone-50 max-h-64 overflow-y-auto">
-                    {notificationsList.length > 0 ? (
-                      notificationsList.map((notif) => (
-                        <div
-                          key={notif.id}
-                          onClick={notif.link_url ? () => handleNotificationClick(notif.link_url) : undefined}
-                          className={`p-4 flex gap-3 transition-colors duration-200 ${
-                            notif.unread ? 'bg-amber-50/20' : 'hover:bg-stone-50/50'
-                          } ${notif.link_url ? 'cursor-pointer hover:bg-amber-50/40' : ''}`}
-                        >
-                            <div className="flex-1 space-y-1">
-                               <div className="flex items-start justify-between gap-2">
-                                <p className={`text-[11px] leading-relaxed ${notif.unread ? 'font-semibold text-stone-900' : 'text-stone-600'}`}>
-                                  {notif.text}
-                                </p>
-                                {notif.unread && (
-                                  <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0 mt-1"></span>
-                                )}
-                              </div>
-                              <div className="flex items-center justify-between pt-1 text-[9px] text-stone-400">
-                                <span>{notif.time}</span>
-                                <div className="flex items-center gap-2">
-                                  {notif.link_url && <span className="text-amber-700 font-bold">Open →</span>}
-                                  {!notif.link_url && <span>•</span>}
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); toggleRead(notif.id) }}
-                                    className="text-stone-500 hover:text-stone-800"
-                                  >
-                                    {notif.unread ? 'Mark read' : 'Mark unread'}
-                                  </button>
-                                  <span>•</span>
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); deleteNotification(notif.id) }}
-                                    className="text-stone-400 hover:text-red-600 font-medium"
-                                  >
-                                  Clear
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="py-8 text-center text-stone-400 text-xs">
-                        No notifications to display.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Notifications Center */}
+            <NotificationCenter
+              notifications={notificationsList}
+              isOpen={showNotifications}
+              containerRef={notifRef}
+              onToggle={() => {
+                setShowNotifications(!showNotifications)
+                setShowProfile(false)
+                setShowStatusDropdown(false)
+              }}
+              onClose={() => setShowNotifications(false)}
+              onMarkAllRead={markAllRead}
+              onToggleRead={toggleRead}
+              onArchive={deleteNotification}
+              onClearAll={clearAllNotifications}
+              onNavigate={handleNotificationClick}
+              onOpenTeamApprovals={() => setActiveTab('team')}
+            />
 
             {/* Profile Dropdown Toggle */}
             <div className="flex items-center gap-3 border-l border-stone-200 pl-5 relative" ref={profileRef}>
@@ -1717,6 +1639,33 @@ function App() {
 
         {/* Main Content Render Block based on activeTab */}
         <div className={`p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 flex-1 w-full mx-auto animate-in fade-in duration-300 ${activeTab === 'groupDepartures' ? 'max-w-none px-6 sm:px-10 lg:px-16' : 'max-w-7xl'}`}>
+          <CriticalAlertBanner
+            alerts={[
+              ...(serverStatus.online === false && !dismissedCriticalIds.includes('server-offline')
+                ? [{
+                    id: 'server-offline',
+                    headline: 'Backend connection lost — offline queue active',
+                    context: `${queueItems.length} pending change(s) will sync automatically when connection returns.`,
+                    primaryLabel: 'Retry Sync',
+                    actionType: 'retry-sync',
+                  }]
+                : []),
+              ...(pendingApprovalsCount > 0 && !dismissedCriticalIds.includes('pending-approvals')
+                ? [{
+                    id: 'pending-approvals',
+                    headline: `${pendingApprovalsCount} pending approval request(s) awaiting review`,
+                    context: 'Review discount or booking change requests to unblock staff.',
+                    primaryLabel: 'Review Now',
+                    actionType: 'open-approvals',
+                  }]
+                : []),
+            ]}
+            onAction={(alertItem) => {
+              if (alertItem.actionType === 'retry-sync') performHealthAndSync(true)
+              if (alertItem.actionType === 'open-approvals') setActiveTab('approvals')
+            }}
+            onDismiss={(id) => setDismissedCriticalIds((prev) => [...prev, id])}
+          />
           {activeTab === 'dashboard' && (
             <>
               {/* Simplified 4-KPI Overview Strip */}
@@ -2301,15 +2250,15 @@ function App() {
         </div>
       </main>
 
-      {/* Toast notifications — bottom-right, fixed */}
-      <div className="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none">
+      {/* Toast notifications — bottom-right, fixed, sharp 0px */}
+      <div className="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none" aria-live="polite">
         {toasts.map(t => (
           <div
             key={t.id}
-            className={`pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-xs font-medium animate-in slide-in-from-right-full fade-in duration-300 ${
+            className={`pointer-events-auto px-4 py-3 rounded-none shadow-xl border border-l-4 text-xs font-medium animate-in slide-in-from-right-full fade-in duration-300 ${
               t.type === 'error'
-                ? 'bg-rose-50 border-rose-200 text-rose-800'
-                : 'bg-amber-50 border-amber-200 text-amber-800'
+                ? 'bg-white border-rose-300 border-l-rose-600 text-rose-900'
+                : 'bg-white border-amber-300 border-l-amber-600 text-amber-900'
             }`}
             role="alert"
           >

@@ -1,0 +1,683 @@
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+
+const PREFS_STORAGE_KEY = 'kraft_notification_prefs_v1';
+const SNOOZE_STORAGE_KEY = 'kraft_notification_snoozed_v1';
+
+export const DEFAULT_NOTIFICATION_PREFS = {
+  deliveryMode: 'realtime', // 'realtime' | 'digest'
+  quietHoursEnabled: false,
+  quietStart: '22:00',
+  quietEnd: '08:00',
+  mutedCategories: {
+    booking: false,
+    approval: false,
+    payment: false,
+    system: false,
+  },
+};
+
+export function loadNotificationPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_NOTIFICATION_PREFS;
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_NOTIFICATION_PREFS,
+      ...parsed,
+      mutedCategories: {
+        ...DEFAULT_NOTIFICATION_PREFS.mutedCategories,
+        ...(parsed?.mutedCategories || {}),
+      },
+    };
+  } catch {
+    return DEFAULT_NOTIFICATION_PREFS;
+  }
+}
+
+export function saveNotificationPrefs(prefs) {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadSnoozedMap() {
+  try {
+    const raw = localStorage.getItem(SNOOZE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const now = Date.now();
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, until]) => typeof until === 'number' && until > now)
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function saveSnoozedMap(map) {
+  try {
+    localStorage.setItem(SNOOZE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function inferCategory(notif) {
+  if (notif.category) return notif.category;
+  const text = (notif.text || notif.title || '').toLowerCase();
+  if (notif.type === 'error' || text.includes('payment') || text.includes('failed') || text.includes('overdue')) {
+    return 'payment';
+  }
+  if (text.includes('approval') || text.includes('verify') || text.includes('pending') || notif.link_type === 'approval') {
+    return 'approval';
+  }
+  if (text.includes('booking') || text.includes('inquiry') || text.includes('enquiry') || notif.link_type === 'booking' || notif.link_type === 'enquiry') {
+    return 'booking';
+  }
+  return 'system';
+}
+
+export function inferSeverity(notif) {
+  if (notif.severity) return notif.severity;
+  if (notif.type === 'error' || notif.type === 'critical') return 'critical';
+  if (notif.type === 'warning' || inferCategory(notif) === 'approval') return 'action';
+  return 'info';
+}
+
+/**
+ * Groups consecutive or same-groupKey notifications to prevent alert fatigue.
+ */
+export function groupNotifications(items) {
+  const groups = new Map();
+  const ordered = [];
+
+  for (const item of items) {
+    const category = inferCategory(item);
+    const severity = inferSeverity(item);
+    const groupKey = item.groupKey || (severity === 'info' ? `cat:${category}:${item.link_type || 'general'}` : `single:${item.id}`);
+
+    if (!groups.has(groupKey)) {
+      const entry = {
+        key: groupKey,
+        category,
+        severity,
+        items: [item],
+      };
+      groups.set(groupKey, entry);
+      ordered.push(entry);
+    } else {
+      groups.get(groupKey).items.push(item);
+    }
+  }
+
+  return ordered.map((group) => {
+    const primary = group.items[0];
+    const unreadCount = group.items.filter((i) => i.unread).length;
+    const isGrouped = group.items.length > 1;
+    const categoryLabels = {
+      booking: 'booking updates',
+      approval: 'pending approvals',
+      payment: 'payment alerts',
+      system: 'system sync updates',
+    };
+    return {
+      ...group,
+      primary,
+      unreadCount,
+      isGrouped,
+      headline: isGrouped
+        ? `${group.items.length} ${categoryLabels[group.category] || 'notifications'}`
+        : primary.headline || primary.text,
+      context: isGrouped
+        ? `Latest: ${primary.text}`
+        : primary.context || (primary.link_type ? `Related to ${primary.link_type}` : 'Operations Portal'),
+    };
+  });
+}
+
+function CategoryIcon({ category, severity }) {
+  const color =
+    severity === 'critical'
+      ? 'text-rose-600 bg-rose-50 border-rose-200'
+      : severity === 'action'
+      ? 'text-amber-700 bg-amber-50 border-amber-200'
+      : 'text-stone-700 bg-stone-100 border-stone-200';
+
+  return (
+    <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border ${color}`}>
+      {category === 'payment' || severity === 'critical' ? (
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m0 3.75h.007v.008H12v-.008ZM10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+        </svg>
+      ) : category === 'approval' ? (
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+      ) : category === 'booking' ? (
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+        </svg>
+      ) : (
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Persistent top-of-workspace banner for Critical / Action-Required domain alerts.
+ */
+export function CriticalAlertBanner({ alerts = [], onAction, onDismiss }) {
+  if (!alerts || alerts.length === 0) return null;
+  const top = alerts[0];
+
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-none border border-rose-300 border-l-4 border-l-rose-600 bg-rose-50/90 px-4 py-3 text-stone-900"
+    >
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 inline-block bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+          Action Required
+        </span>
+        <div>
+          <p className="text-xs font-bold text-stone-900">{top.headline || top.text}</p>
+          {top.context && <p className="text-[11px] text-stone-600">{top.context}</p>}
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        {top.primaryLabel && (
+          <button
+            type="button"
+            onClick={() => onAction?.(top)}
+            className="rounded-none bg-stone-900 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-stone-800 cursor-pointer"
+          >
+            {top.primaryLabel}
+          </button>
+        )}
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={() => onDismiss(top.id)}
+            className="rounded-none border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-600 hover:bg-stone-100 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Inline contextual notice for placing directly inside cards or forms instead of floating globally.
+ */
+export function InlineContextualNotice({ tone = 'info', title, message, actionLabel, onAction }) {
+  const styles =
+    tone === 'critical'
+      ? 'border-rose-300 border-l-rose-600 bg-rose-50 text-rose-900'
+      : tone === 'warning'
+      ? 'border-amber-300 border-l-amber-600 bg-amber-50 text-amber-900'
+      : 'border-stone-300 border-l-stone-700 bg-stone-50 text-stone-800';
+
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-2 rounded-none border border-l-4 px-3.5 py-2.5 text-xs ${styles}`}>
+      <div>
+        {title && <span className="font-bold mr-1.5">{title}:</span>}
+        <span>{message}</span>
+      </div>
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="rounded-none border border-current px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider hover:opacity-80 cursor-pointer"
+        >
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function NotificationCenter({
+  notifications = [],
+  isOpen,
+  isLoading = false,
+  onToggle,
+  onClose,
+  onMarkAllRead,
+  onToggleRead,
+  onArchive,
+  onClearAll,
+  onNavigate,
+  onOpenTeamApprovals,
+  containerRef,
+}) {
+  const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'critical'
+  const [expandedGroups, setExpandedGroups] = useState({});
+  const [showPrefs, setShowPrefs] = useState(false);
+  const [prefs, setPrefs] = useState(loadNotificationPrefs);
+  const [snoozedMap, setSnoozedMap] = useState(loadSnoozedMap);
+  const listRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        if (showPrefs) setShowPrefs(false);
+        else onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, showPrefs, onClose]);
+
+  const activeNotifications = useMemo(() => {
+    const now = Date.now();
+    return notifications.filter((n) => {
+      const cat = inferCategory(n);
+      if (prefs.mutedCategories[cat]) return false;
+      const snoozeUntil = snoozedMap[n.id];
+      if (snoozeUntil && snoozeUntil > now) return false;
+      return true;
+    });
+  }, [notifications, prefs.mutedCategories, snoozedMap]);
+
+  const unreadCount = useMemo(
+    () => activeNotifications.filter((n) => n.unread).length,
+    [activeNotifications]
+  );
+
+  const filteredNotifications = useMemo(() => {
+    if (filter === 'unread') return activeNotifications.filter((n) => n.unread);
+    if (filter === 'critical') {
+      return activeNotifications.filter((n) => {
+        const sev = inferSeverity(n);
+        return sev === 'critical' || sev === 'action';
+      });
+    }
+    return activeNotifications;
+  }, [activeNotifications, filter]);
+
+  const groupedFeed = useMemo(
+    () => groupNotifications(filteredNotifications),
+    [filteredNotifications]
+  );
+
+  const handleSnooze = (id, minutes = 60) => {
+    const next = { ...snoozedMap, [id]: Date.now() + minutes * 60 * 1000 };
+    setSnoozedMap(next);
+    saveSnoozedMap(next);
+  };
+
+  const updatePrefs = (updater) => {
+    setPrefs((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      saveNotificationPrefs(next);
+      return next;
+    });
+  };
+
+  const handleListKeyDown = (e) => {
+    if (!listRef.current) return;
+    const items = Array.from(listRef.current.querySelectorAll('[data-notif-row="true"]'));
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(idx + 1) % Math.max(items.length, 1)]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(idx - 1 + items.length) % Math.max(items.length, 1)]?.focus();
+    }
+  };
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
+        aria-label={`Notifications (${unreadCount} unread)`}
+        className={`relative rounded-none border p-2 transition-colors cursor-pointer ${
+          isOpen
+            ? 'border-amber-500 bg-amber-50 text-amber-800'
+            : 'border-stone-300 bg-white text-stone-600 hover:bg-stone-50 hover:text-stone-900'
+        }`}
+        title="Notifications"
+      >
+        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+        {unreadCount > 0 && (
+          <span className="absolute -top-1.5 -right-1.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-none border border-white bg-amber-600 px-1 text-[9px] font-bold text-white">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <div
+          role="region"
+          aria-label="Notification Center"
+          className="fixed right-4 left-4 top-16 z-50 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[420px] rounded-none border border-stone-300 bg-white shadow-2xl"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between border-b-2 border-amber-600 bg-stone-900 px-4 py-3 text-white">
+            <div className="flex items-center gap-2">
+              <h5 className="text-xs font-bold uppercase tracking-[0.14em]">Notification Center</h5>
+              {unreadCount > 0 && (
+                <span className="bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {unreadCount} new
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPrefs((v) => !v)}
+                className={`rounded-none border px-2 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                  showPrefs
+                    ? 'border-amber-500 bg-amber-600 text-white'
+                    : 'border-stone-700 bg-stone-800 text-stone-300 hover:text-white'
+                }`}
+                aria-pressed={showPrefs}
+                title="Notification Preferences"
+              >
+                Preferences
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1 text-stone-400 hover:text-white cursor-pointer"
+                aria-label="Close notification center"
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {showPrefs ? (
+            <div className="space-y-4 p-4 text-xs text-stone-700">
+              <div className="flex items-center justify-between border-b border-stone-200 pb-2">
+                <span className="font-bold uppercase tracking-wider text-stone-900">Alert Controls</span>
+                <button
+                  type="button"
+                  onClick={() => setShowPrefs(false)}
+                  className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer"
+                >
+                  Back to feed
+                </button>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500">Delivery Cadence</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'realtime', label: 'Real-time' },
+                    { id: 'digest', label: 'Hourly Digest' },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => updatePrefs({ deliveryMode: mode.id })}
+                      className={`rounded-none border px-3 py-1.5 text-[11px] font-semibold cursor-pointer ${
+                        prefs.deliveryMode === mode.id
+                          ? 'border-stone-900 bg-stone-900 text-white'
+                          : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500">Mute Categories</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'booking', label: 'Bookings & Leads' },
+                    { id: 'approval', label: 'Staff Approvals' },
+                    { id: 'payment', label: 'Payments' },
+                    { id: 'system', label: 'System & Sync' },
+                  ].map((cat) => (
+                    <label
+                      key={cat.id}
+                      className="flex items-center justify-between border border-stone-200 bg-stone-50 px-2.5 py-1.5 cursor-pointer"
+                    >
+                      <span className="text-[11px] font-medium">{cat.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(prefs.mutedCategories[cat.id])}
+                        onChange={(e) =>
+                          updatePrefs((p) => ({
+                            ...p,
+                            mutedCategories: { ...p.mutedCategories, [cat.id]: e.target.checked },
+                          }))
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-stone-200 pt-3">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-700">Quiet Hours</span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.quietHoursEnabled}
+                    onChange={(e) => updatePrefs({ quietHoursEnabled: e.target.checked })}
+                  />
+                </label>
+                {prefs.quietHoursEnabled && (
+                  <div className="mt-2 flex items-center gap-2 text-[11px]">
+                    <input
+                      type="time"
+                      value={prefs.quietStart}
+                      onChange={(e) => updatePrefs({ quietStart: e.target.value })}
+                      className="border border-stone-300 px-2 py-1"
+                    />
+                    <span>to</span>
+                    <input
+                      type="time"
+                      value={prefs.quietEnd}
+                      onChange={(e) => updatePrefs({ quietEnd: e.target.value })}
+                      className="border border-stone-300 px-2 py-1"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Filter Tabs + Bulk Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-4 py-2">
+                <div className="flex items-center gap-1" role="tablist" aria-label="Notification filters">
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'unread', label: 'Unread' },
+                    { id: 'critical', label: 'Critical' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={filter === tab.id}
+                      onClick={() => setFilter(tab.id)}
+                      className={`rounded-none px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                        filter === tab.id
+                          ? 'bg-stone-900 text-white'
+                          : 'text-stone-600 hover:bg-stone-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-3">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onMarkAllRead}
+                      className="text-[10px] font-bold uppercase tracking-wider text-amber-700 hover:text-amber-600 cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  {activeNotifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={onClearAll}
+                      className="text-[10px] font-bold uppercase tracking-wider text-rose-600 hover:text-rose-500 cursor-pointer"
+                    >
+                      Archive all
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Feed Body */}
+              <div
+                ref={listRef}
+                onKeyDown={handleListKeyDown}
+                className="max-h-96 divide-y divide-stone-100 overflow-y-auto"
+              >
+                {isLoading ? (
+                  <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading notifications">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="flex animate-pulse gap-3">
+                        <div className="h-8 w-8 bg-stone-200" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-3 w-3/4 bg-stone-200" />
+                          <div className="h-2.5 w-1/2 bg-stone-100" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : groupedFeed.length > 0 ? (
+                  groupedFeed.map((group) => {
+                    const notif = group.primary;
+                    const isExpanded = Boolean(expandedGroups[group.key]);
+
+                    return (
+                      <div
+                        key={group.key}
+                        data-notif-row="true"
+                        tabIndex={0}
+                        className={`p-3.5 transition-colors focus:bg-amber-50/40 focus:outline-none ${
+                          group.unreadCount > 0 ? 'bg-amber-50/30' : 'bg-white hover:bg-stone-50'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <CategoryIcon category={group.category} severity={group.severity} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className={`text-xs leading-snug ${group.unreadCount > 0 ? 'font-bold text-stone-900' : 'font-medium text-stone-700'}`}>
+                                {group.headline}
+                              </p>
+                              {group.unreadCount > 0 && (
+                                <span className="mt-1 h-2 w-2 shrink-0 bg-amber-600" aria-label="Unread" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-stone-500">{group.context}</p>
+
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                              <span className="text-stone-400">{notif.time || 'Just now'}</span>
+                              <div className="flex items-center gap-2">
+                                {group.category === 'approval' && onOpenTeamApprovals && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onOpenTeamApprovals();
+                                      onClose?.();
+                                    }}
+                                    className="bg-stone-900 px-2 py-0.5 font-bold uppercase tracking-wider text-white hover:bg-stone-800 cursor-pointer"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {notif.link_url && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onNavigate?.(notif.link_url)}
+                                    className="font-bold text-amber-700 hover:underline cursor-pointer"
+                                  >
+                                    View &rarr;
+                                  </button>
+                                )}
+                                {group.isGrouped && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedGroups((prev) => ({ ...prev, [group.key]: !prev[group.key] }))
+                                    }
+                                    className="font-semibold text-stone-600 hover:text-stone-900 cursor-pointer"
+                                  >
+                                    {isExpanded ? 'Collapse' : `Show ${group.items.length}`}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleSnooze(notif.id, 60)}
+                                  className="text-stone-500 hover:text-stone-900 cursor-pointer"
+                                  title="Snooze for 1 hour"
+                                >
+                                  Snooze 1h
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleRead?.(notif.id)}
+                                  className="text-stone-500 hover:text-stone-900 cursor-pointer"
+                                >
+                                  {notif.unread ? 'Read' : 'Unread'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onArchive?.(notif.id)}
+                                  className="text-stone-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  Archive
+                                </button>
+                              </div>
+                            </div>
+
+                            {group.isGrouped && isExpanded && (
+                              <ul className="mt-2.5 space-y-1 border-l-2 border-stone-200 pl-2.5">
+                                {group.items.map((sub) => (
+                                  <li key={sub.id} className="flex items-center justify-between gap-2 text-[11px] text-stone-600">
+                                    <span className="truncate">{sub.text}</span>
+                                    <span className="shrink-0 text-[10px] text-stone-400">{sub.time}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="px-6 py-10 text-center">
+                    <p className="text-xs font-bold uppercase tracking-wider text-stone-700">You&rsquo;re all caught up</p>
+                    <p className="mt-1 text-[11px] text-stone-400">
+                      No {filter !== 'all' ? `${filter} ` : ''}alerts in your queue.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
