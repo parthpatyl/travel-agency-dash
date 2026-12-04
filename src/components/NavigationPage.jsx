@@ -4,6 +4,7 @@ import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { roleHas } from '../utils/permissions'
 import OptimizedImage from './OptimizedImage'
+import ConfirmDialog from './ConfirmDialog'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -28,6 +29,7 @@ export default function NavigationPage({ token, addNotification, user }) {
   const [saving, setSaving] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
+  const [confirmState, setConfirmState] = useState(null)
   const [showPreview, setShowPreview] = useState(false)
   const [previewSubTab, setPreviewSubTab] = useState('nav') // 'nav' | 'highlights' | 'carousel'
 
@@ -341,9 +343,16 @@ export default function NavigationPage({ token, addNotification, user }) {
   }
 
   const handleDeleteCarouselItem = (id) => {
-    if (!window.confirm('Are you sure you want to delete this destination from the carousel?')) return
-    setCarouselItems(prev => prev.filter(item => item.id !== id))
-    addNotification?.({ type: 'info', message: 'Removed destination from carousel' })
+    setConfirmState({
+      title: 'Delete Carousel Destination',
+      message: 'Are you sure you want to delete this destination from the carousel?',
+      confirmLabel: 'Delete Destination',
+      onConfirm: () => {
+        setCarouselItems(prev => prev.filter(item => item.id !== id))
+        addNotification?.({ type: 'info', message: 'Removed destination from carousel' })
+        setConfirmState(null)
+      },
+    })
   }
 
   const handleToggleCarouselActive = (id) => {
@@ -452,14 +461,21 @@ export default function NavigationPage({ token, addNotification, user }) {
   }
 
   const deleteTopItem = (id) => {
-    if (!window.confirm('Are you sure you want to delete this navigation item and all its sub-destinations?')) return
-    updateMenu(prev => {
-      const next = prev.filter(item => item.id !== id)
-      if (selectedTopItemId === id && next.length > 0) {
-        setSelectedTopItemId(next[0].id)
-        setSelectedRegionId(next[0].continents?.[0]?.id || null)
-      }
-      return next
+    setConfirmState({
+      title: 'Delete Navigation Item',
+      message: 'Are you sure you want to delete this navigation item and all its sub-destinations?',
+      confirmLabel: 'Delete Item',
+      onConfirm: () => {
+        updateMenu(prev => {
+          const next = prev.filter(item => item.id !== id)
+          if (selectedTopItemId === id && next.length > 0) {
+            setSelectedTopItemId(next[0].id)
+            setSelectedRegionId(next[0].continents?.[0]?.id || null)
+          }
+          return next
+        })
+        setConfirmState(null)
+      },
     })
   }
 
@@ -715,15 +731,22 @@ export default function NavigationPage({ token, addNotification, user }) {
   }
 
   const deleteRegion = (regionId) => {
-    if (!window.confirm('Delete this regional category and all of its countries/states?')) return
-    updateMenu(prev => prev.map(item => {
-      if (item.id !== selectedTopItem.id) return item
-      const filtered = item.continents.filter(r => r.id !== regionId)
-      if (selectedRegionId === regionId) {
-        setSelectedRegionId(filtered[0]?.id || null)
-      }
-      return { ...item, continents: filtered }
-    }))
+    setConfirmState({
+      title: 'Delete Regional Category',
+      message: 'Delete this regional category and all of its countries/states?',
+      confirmLabel: 'Delete Category',
+      onConfirm: () => {
+        updateMenu(prev => prev.map(item => {
+          if (item.id !== selectedTopItem.id) return item
+          const filtered = item.continents.filter(r => r.id !== regionId)
+          if (selectedRegionId === regionId) {
+            setSelectedRegionId(filtered[0]?.id || null)
+          }
+          return { ...item, continents: filtered }
+        }))
+        setConfirmState(null)
+      },
+    })
   }
 
   const handleAddRegion = () => {
@@ -790,18 +813,25 @@ export default function NavigationPage({ token, addNotification, user }) {
   }
 
   const deleteColumn = (countryIndex) => {
-    if (!window.confirm('Delete this state/column and all associated destinations?')) return
-    updateMenu(prev => prev.map(item => {
-      if (item.id !== selectedTopItem.id) return item
-      return {
-        ...item,
-        continents: item.continents.map(r => {
-          if (r.id !== selectedRegion.id) return r
-          const countries = r.countries.filter((_, idx) => idx !== countryIndex)
-          return { ...r, countries }
-        })
-      }
-    }))
+    setConfirmState({
+      title: 'Delete State / Column',
+      message: 'Delete this state/column and all associated destinations?',
+      confirmLabel: 'Delete Column',
+      onConfirm: () => {
+        updateMenu(prev => prev.map(item => {
+          if (item.id !== selectedTopItem.id) return item
+          return {
+            ...item,
+            continents: item.continents.map(r => {
+              if (r.id !== selectedRegion.id) return r
+              const countries = r.countries.filter((_, idx) => idx !== countryIndex)
+              return { ...r, countries }
+            })
+          }
+        }))
+        setConfirmState(null)
+      },
+    })
   }
 
   // City / Destination Mutators
@@ -2840,6 +2870,15 @@ export default function NavigationPage({ token, addNotification, user }) {
         </div>,
         document.body
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

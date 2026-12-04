@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { validateEmail, validateName } from '../utils/validation'
 import OptimizedImage from './OptimizedImage'
+import ConfirmDialog from './ConfirmDialog'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const VALID_ROLES = ['admin', 'operations', 'sales', 'owner']
@@ -82,6 +83,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
   const [resetForm, setResetForm] = useState({ password: '', confirmPassword: '' })
   const [resetError, setResetError] = useState('')
   const [showPasswords, setShowPasswords] = useState(false)
+  const [confirmState, setConfirmState] = useState(null)
 
   // Dense operator filters
   const [searchQuery, setSearchQuery] = useState('')
@@ -249,12 +251,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
     }
   }
 
-  const handleToggleStatus = async (user) => {
-    const currentlyActive = user.is_active !== false && user.status !== 'suspended'
-    const nextActive = !currentlyActive
-    if (!nextActive && !confirm(`Suspend ${user.name}? All of their active sessions will be signed out immediately.`)) {
-      return
-    }
+  const executeToggleStatus = async (user, nextActive) => {
     try {
       const res = await fetch(`${API_URL}/api/users/${user.id}/status`, {
         method: 'PATCH',
@@ -271,6 +268,24 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
     } catch {
       addNotification?.('Failed to update status', 'error')
     }
+  }
+
+  const handleToggleStatus = async (user) => {
+    const currentlyActive = user.is_active !== false && user.status !== 'suspended'
+    const nextActive = !currentlyActive
+    if (!nextActive) {
+      setConfirmState({
+        title: `Suspend ${user.name}`,
+        message: `Suspend ${user.name}? All of their active sessions will be signed out immediately.`,
+        confirmLabel: 'Suspend User',
+        onConfirm: async () => {
+          setConfirmState(null)
+          await executeToggleStatus(user, nextActive)
+        },
+      })
+      return
+    }
+    await executeToggleStatus(user, nextActive)
   }
 
   const handleRevokeSessions = async (user) => {
@@ -330,23 +345,30 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
     }
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this user?')) return
-    try {
-      const res = await fetch(`${API_URL}/api/users/${id}`, {
-        method: 'DELETE',
-        headers
-      })
-      if (res.ok) {
-        setUsers(prev => prev.filter(u => u.id !== id))
-        addNotification?.('User deleted', 'info')
-      } else {
-        const err = await res.json()
-        addNotification?.(err.error || 'Failed to delete', 'error')
-      }
-    } catch {
-      addNotification?.('Failed to delete user', 'error')
-    }
+  const handleDelete = (id) => {
+    setConfirmState({
+      title: 'Delete Team Member',
+      message: 'Are you sure you want to delete this user? This action cannot be undone.',
+      confirmLabel: 'Delete User',
+      onConfirm: async () => {
+        setConfirmState(null)
+        try {
+          const res = await fetch(`${API_URL}/api/users/${id}`, {
+            method: 'DELETE',
+            headers
+          })
+          if (res.ok) {
+            setUsers(prev => prev.filter(u => u.id !== id))
+            addNotification?.('User deleted', 'info')
+          } else {
+            const err = await res.json()
+            addNotification?.(err.error || 'Failed to delete', 'error')
+          }
+        } catch {
+          addNotification?.('Failed to delete user', 'error')
+        }
+      },
+    })
   }
 
   const handleResetPasswordSubmit = async (e) => {
@@ -945,6 +967,15 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

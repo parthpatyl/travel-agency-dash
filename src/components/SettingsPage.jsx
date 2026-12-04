@@ -4,6 +4,7 @@ import SpecialityCategoriesAdmin from './SpecialityCategoriesAdmin'
 import SaveConfirmationModal from './SaveConfirmationModal'
 import NavigationPage from './NavigationPage'
 import ReadOnlyBanner from './ReadOnlyBanner'
+import ConfirmDialog from './ConfirmDialog'
 import { validateEmail, validatePhone, validatePercentage, validateNumber } from '../utils/validation'
 import OptimizedImage from './OptimizedImage'
 
@@ -24,6 +25,7 @@ export default function SettingsPage({
   const [weatherRefreshing, setWeatherRefreshing] = useState(false)
   const [baselineSettings, setBaselineSettings] = useState(null)
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, sectionName: '', changes: [] })
+  const [deleteConfirm, setDeleteConfirm] = useState(null)
 
   // Synchronize baseline snapshot once initial settings are loaded
   useEffect(() => {
@@ -429,10 +431,17 @@ export default function SettingsPage({
 
   const handleDeleteReview = (t) => {
     if (!setTestimonials) return
-    if (!confirm(`Are you sure you want to permanently delete the review from "${t.name}"?`)) return
-    const updated = testimonials.filter(item => item.id !== t.id)
-    setTestimonials(updated)
-    if (addNotification) addNotification(`Review from "${t.name}" deleted`, 'info')
+    setDeleteConfirm({
+      title: 'Delete Customer Review',
+      message: `Are you sure you want to permanently delete the review from "${t.name}"?`,
+      confirmLabel: 'Delete Review',
+      onConfirm: () => {
+        const updated = testimonials.filter(item => item.id !== t.id)
+        setTestimonials(updated)
+        if (addNotification) addNotification(`Review from "${t.name}" deleted`, 'info')
+        setDeleteConfirm(null)
+      },
+    })
   }
 
   const handleSaveReviewModal = (e) => {
@@ -2318,6 +2327,15 @@ export default function SettingsPage({
         sectionName={confirmModal.sectionName}
         changes={confirmModal.changes}
         onClose={() => setConfirmModal({ isOpen: false, sectionName: '', changes: [] })}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirm)}
+        title={deleteConfirm?.title}
+        message={deleteConfirm?.message}
+        confirmLabel={deleteConfirm?.confirmLabel}
+        onConfirm={deleteConfirm?.onConfirm}
+        onCancel={() => setDeleteConfirm(null)}
       />
     </div>
   )

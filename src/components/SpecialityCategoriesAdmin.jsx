@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
 import OptimizedImage from './OptimizedImage'
+import ConfirmDialog from './ConfirmDialog'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -12,6 +13,7 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [isUploading, setIsUploading] = useState(false)
   const [compressionInfo, setCompressionInfo] = useState(null)
   const fileInputRef = useRef(null)
@@ -157,7 +159,13 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
   }
 
   const handleDelete = (id) => {
-    if (!window.confirm('Are you sure you want to delete this speciality category?')) return
+    setConfirmDeleteId(id)
+  }
+
+  const executeDelete = () => {
+    if (!confirmDeleteId) return
+    const id = confirmDeleteId
+    setConfirmDeleteId(null)
     fetch(`${API_URL}/api/speciality-categories/${id}`, {
       method: 'DELETE'
     })
@@ -477,6 +485,15 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteId)}
+        title="Delete Speciality Category"
+        message="Are you sure you want to delete this speciality category?"
+        confirmLabel="Delete Category"
+        onConfirm={executeDelete}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
     </div>
   )
 }

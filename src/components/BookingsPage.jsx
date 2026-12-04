@@ -93,6 +93,7 @@ export default function BookingsPage({
   const [newClientName, setNewClientName] = useState('')
   const [newClientEmail, setNewClientEmail] = useState('')
   const [newClientPhone, setNewClientPhone] = useState('')
+  const [slotAlert, setSlotAlert] = useState(null)
   const [newClientLocation, setNewClientLocation] = useState('')
 
   // Keyboard Shortcuts (Esc, Arrow keys, J/K navigation, / search focus)
@@ -679,10 +680,12 @@ export default function BookingsPage({
       const guestCount = parseInt(newGuests) || 1
       const slotsLeft = targetPkg.slots.total - targetPkg.slots.booked
       if (slotsLeft < guestCount) {
+        const msg = `Error: Not enough slots for ${guestCount} guests in ${newPackage}. Only ${slotsLeft} left.`
         if (addNotification) {
-          addNotification(`Error: Not enough slots for ${guestCount} guests in ${newPackage}. Only ${slotsLeft} left.`, 'warning')
+          addNotification(msg, 'warning')
         } else {
-          alert(`Error: Not enough slots for ${guestCount} guests in ${newPackage}. Only ${slotsLeft} left.`)
+          setSlotAlert(msg)
+          setTimeout(() => setSlotAlert(null), 4000)
         }
         return
       }
@@ -2112,6 +2115,23 @@ export default function BookingsPage({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {slotAlert && (
+        <div
+          role="alert"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-none border border-rose-300 border-l-4 border-l-rose-600 bg-white px-4 py-3 text-xs font-semibold text-stone-900 shadow-lg"
+        >
+          <span>{slotAlert}</span>
+          <button
+            type="button"
+            onClick={() => setSlotAlert(null)}
+            className="rounded-none text-stone-400 hover:text-stone-700"
+            aria-label="Dismiss alert"
+          >
+            &times;
+          </button>
         </div>
       )}
     </div>
