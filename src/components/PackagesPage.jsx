@@ -193,8 +193,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
   const [pkgCategory, setPkgCategory] = useState('standard')
   const [pkgSlots, setPkgSlots] = useState('15')
-  const [pkgCardImage, setPkgCardImage] = useState('/assets/unsplash-pkg-card.webp')
-  const [pkgHeroImage, setPkgHeroImage] = useState('/assets/unsplash-pkg-hero.webp')
+  const [pkgCardImage, setPkgCardImage] = useState('')
+  const [pkgHeroImage, setPkgHeroImage] = useState('')
   const [pkgInclusions, setPkgInclusions] = useState({
     hotel: true,
     sightseeing: true,
@@ -757,8 +757,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgFormDayTitle('')
     setPkgFormDayDesc('')
     setEditingPkgFormDayIdx(null)
-    setPkgCardImage('/assets/unsplash-pkg-card.webp')
-    setPkgHeroImage('/assets/unsplash-pkg-hero.webp')
+    setPkgCardImage('')
+    setPkgHeroImage('')
     setPkgInclusions({
       hotel: true,
       sightseeing: true,

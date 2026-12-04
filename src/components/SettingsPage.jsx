@@ -50,7 +50,7 @@ export default function SettingsPage({
   })
 
   const heroSection = settings.heroSection ?? {
-    bgImage: '/assets/hero-tropical.webp',
+    bgImage: '',
     titleMain: 'Kraft your perfect',
     titleItalic: 'journey.',
     description: "Handcrafted travel to the world's most extraordinary places \nfrom ancient temples in Kyoto to overwater villas in the Maldives. Your escape, designed end-to-end.",
@@ -64,7 +64,7 @@ export default function SettingsPage({
   }
 
   const ctaSection = settings.ctaSection ?? {
-    bgImage: '/assets/unsplash-app-hero.webp',
+    bgImage: '',
     badgeText: 'Your Next Chapter',
     heading: 'Ready to start planning your escape?',
     description: 'Get in touch with our expert luxury travel specialists. We will customize every detail of your itinerary to build your perfect journey.',
@@ -298,14 +298,14 @@ export default function SettingsPage({
       badge: 'Our Story',
       title: 'Curating bespoke travel',
       description: "Founded on the belief that travel should be art, KRAFT YOUR TRIP transforms ordinary vacations into masterfully tailored luxury itineraries.",
-      bgImage: '/assets/unsplash-about-hero.webp'
+      bgImage: ''
     },
     philosophy: {
       badge: 'Our Philosophy',
       heading: 'Bespoke travel, curated down to the finest detail.',
       p1: "We understand that the true luxury of travel isn't just the 5-star accommodations or private transport — it's the luxury of peace of mind, of deep local experiences, and of memories created without friction.",
       p2: "Whether it is exploring Kyoto's historic shrines in traditional dress, trekking the alpine trails facing the Matterhorn, or floating in a private overwater bungalow in the Maldives, our specialists spend months designing, testing, and perfecting each detail to guarantee a perfect trip.",
-      image: '/assets/unsplash-about-section.webp'
+      image: ''
     },
     values: [
       { title: 'Bespoke Curation', desc: 'No two journeys are the same. Our luxury travel designers create custom-tailored itineraries to meet your exact desires.', icon: 'Sparkles' },

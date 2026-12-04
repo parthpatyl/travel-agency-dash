@@ -3,7 +3,7 @@ export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 export const VERCEL_IMAGE_SIZES = [320, 640, 828, 1200, 1920]
 export const VERCEL_IMAGE_QUALITIES = [75, 85]
 
-export const DEFAULT_FALLBACK_IMAGE = '/assets/unsplash-pkg-card.webp'
+export const DEFAULT_FALLBACK_IMAGE = '/logo.webp'
 export const DEFAULT_AVATAR_IMAGE = '/assets/default-avatar.webp'
 
 export function snapVercelWidth(width = 640) {
