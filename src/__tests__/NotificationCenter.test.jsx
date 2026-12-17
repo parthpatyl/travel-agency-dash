@@ -182,8 +182,11 @@ describe('NotificationCenter', () => {
       />
     );
 
+    const bellButton = screen.getByRole('button', { name: /Notifications/i });
+    expect(bellButton).toHaveClass('rounded-xl');
+
     const drawer = screen.getByRole('dialog', { name: 'Notification Center' });
-    expect(drawer).toHaveClass('fixed', 'inset-y-0', 'right-0');
+    expect(drawer).toHaveClass('fixed', 'inset-y-0', 'right-0', 'lg:static', 'lg:shrink-0');
 
     // Click the first notification card to open full-content dropdown
     const rows = drawer.querySelectorAll('[data-notif-row="true"]');

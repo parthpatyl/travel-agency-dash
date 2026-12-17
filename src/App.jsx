@@ -15,7 +15,7 @@ import EnquiriesPage from './components/EnquiriesPage'
 import EnquiryDetailModal from './components/EnquiryDetailModal'
 import AccountSettingsModal from './components/AccountSettingsModal'
 import NavigationPage from './components/NavigationPage'
-import NotificationCenter, { CriticalAlertBanner } from './components/NotificationCenter'
+import NotificationCenter, { CriticalAlertBanner, NotificationSidebar } from './components/NotificationCenter'
 import OptimizedImage from './components/OptimizedImage'
 import logo from './assets/logo.webp'
 import { roleHas } from './utils/permissions'
@@ -485,9 +485,6 @@ function App() {
   // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target)) {
-        setShowNotifications(false)
-      }
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setShowProfile(false)
       }
@@ -1529,6 +1526,7 @@ function App() {
               notifications={notificationsList}
               isOpen={showNotifications}
               containerRef={notifRef}
+              renderPanel={false}
               onToggle={() => {
                 setShowNotifications(!showNotifications)
                 setShowProfile(false)
@@ -2249,6 +2247,19 @@ function App() {
           )}
         </div>
       </main>
+
+      {/* Designated Right Notification Sidebar (squeezes main content on desktop when open) */}
+      <NotificationSidebar
+        notifications={notificationsList}
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        onMarkAllRead={markAllRead}
+        onToggleRead={toggleRead}
+        onArchive={deleteNotification}
+        onClearAll={clearAllNotifications}
+        onNavigate={handleNotificationClick}
+        onOpenTeamApprovals={() => setActiveTab('team')}
+      />
 
       {/* Toast notifications — bottom-right, fixed, sharp 0px */}
       <div className="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none" aria-live="polite">
