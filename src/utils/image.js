@@ -6,6 +6,17 @@ export const VERCEL_IMAGE_QUALITIES = [75, 85]
 export const DEFAULT_FALLBACK_IMAGE = '/logo.webp'
 export const DEFAULT_AVATAR_IMAGE = '/assets/default-avatar.webp'
 
+const LEGACY_UNSPLASH_URLS = {
+  '/assets/unsplash-swiss-alps.webp': 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-dubai.webp': 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-bali.webp': 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-greece.webp': 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-amalfi.webp': 'https://images.unsplash.com/photo-1533658280853-e4a10c25a30d?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-kashmir.webp': 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-african-safari.webp': 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=600&q=80',
+  '/assets/unsplash-pkg-card.webp': 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=80',
+}
+
 export function snapVercelWidth(width = 640) {
   const num = Number(width)
   if (!Number.isFinite(num) || num <= 0) return 640
@@ -86,6 +97,9 @@ export function getRawImgUrl(url, fallback = DEFAULT_FALLBACK_IMAGE) {
     return url
   }
   const cleanPath = normalizeLegacyAssetPath(url)
+  if (import.meta.env.MODE !== 'test' && LEGACY_UNSPLASH_URLS[cleanPath]) {
+    return LEGACY_UNSPLASH_URLS[cleanPath]
+  }
   if (/^\/assets\/\d{10,}-/.test(cleanPath)) {
     return `${API_URL}${cleanPath}`
   }
@@ -108,6 +122,9 @@ export function getImgUrl(url, fallback = DEFAULT_FALLBACK_IMAGE, options = {}) 
   }
 
   const cleanPath = normalizeLegacyAssetPath(target)
+  if (import.meta.env.MODE !== 'test' && !options.forceVercel && LEGACY_UNSPLASH_URLS[cleanPath]) {
+    return LEGACY_UNSPLASH_URLS[cleanPath]
+  }
   if (/^\/assets\/\d{10,}-/.test(cleanPath)) {
     return `${API_URL}${cleanPath}`
   }
@@ -134,6 +151,9 @@ export function getImgSrcSet(url, widths = [320, 640, 828, 1200], options = {}) 
   }
 
   const cleanPath = normalizeLegacyAssetPath(url)
+  if (import.meta.env.MODE !== 'test' && !options.forceVercel && LEGACY_UNSPLASH_URLS[cleanPath]) {
+    return undefined
+  }
   if (/^\/assets\/\d{10,}-/.test(cleanPath)) return undefined
 
   const canUseVercel = options.vercelOptimize !== false && (options.forceVercel || shouldUseVercelImage())

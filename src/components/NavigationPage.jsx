@@ -4,6 +4,7 @@ import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { roleHas } from '../utils/permissions'
 import OptimizedImage from './OptimizedImage'
+import { getImgUrl } from '../utils/image'
 import ConfirmDialog from './ConfirmDialog'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
@@ -105,42 +106,30 @@ export default function NavigationPage({ token, addNotification, user }) {
         setBaselineCarousel(JSON.parse(JSON.stringify(DEFAULT_CAROUSEL_ITEMS)))
       }
 
-      // Also dynamically fetch live packages & group departures to mirror customer MegaNavBar.jsx
-      Promise.all([
-        fetch(`${API_URL}/api/group-departures`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch(`${API_URL}/api/packages`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
-      ]).then(([depData, pkgData]) => {
-        const items = []
-        const seen = new Set()
-        if (Array.isArray(depData) && depData.length > 0) {
-          depData.forEach((d) => {
-            const name = d.title || d.packageName
-            if (name && !seen.has(name)) {
-              seen.add(name)
-              items.push({
-                label: name,
-                region: d.packageRegion || 'All',
-                search: d.packageName || d.title
-              })
-            }
-          })
-        }
-        if (Array.isArray(pkgData) && pkgData.length > 0) {
-          pkgData.forEach((p) => {
-            if (p.name && !seen.has(p.name)) {
-              seen.add(p.name)
-              items.push({
-                label: p.name,
-                region: p.region || 'All',
-                search: p.name
-              })
-            }
-          })
-        }
-        if (items.length > 0) {
+      // Also dynamically fetch live group departures to mirror customer MegaNavBar.jsx
+      fetch(`${API_URL}/api/group-departures`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((depData) => {
+          const items = []
+          const seen = new Set()
+          if (Array.isArray(depData) && depData.length > 0) {
+            depData.forEach((d) => {
+              const name = d.title || d.packageName
+              if (name && !seen.has(name)) {
+                seen.add(name)
+                items.push({
+                  label: name,
+                  region: d.packageRegion || 'All',
+                  search: d.packageName || d.title
+                })
+              }
+            })
+          }
           setPopularExpeditions(items.slice(0, 10))
-        }
-      }).catch(() => {})
+        })
+        .catch(() => {
+          setPopularExpeditions([])
+        })
     } catch (err) {
       addNotification?.({ type: 'error', message: 'Error loading navigation menu: ' + err.message })
     } finally {
@@ -1761,9 +1750,10 @@ export default function NavigationPage({ token, addNotification, user }) {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-3 pt-1">
           {carouselItems.map((item, idx) => {
-            const itemImg = item.image?.startsWith('http')
-              ? item.image
-              : (item.image ? `${API_URL}${item.image.startsWith('/') ? '' : '/'}${item.image}` : 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80')
+            const itemImg = getImgUrl(
+              item.image,
+              'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80'
+            )
 
             return (
               <div
