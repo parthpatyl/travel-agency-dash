@@ -1309,12 +1309,6 @@ export default function SettingsPage({
                     )
                   })}
                 </div>
-                <GoogleSerpPreview
-                  siteName={agencyName || 'Kraft Your Trip'}
-                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
-                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
-                  breadcrumb="destinations"
-                />
               </div>
             </div>
           </section>
@@ -1406,12 +1400,6 @@ export default function SettingsPage({
                     <p className="text-[11px] text-stone-400">Stored directly in database. High-resolution banner photo for the bottom conversion card.</p>
                   </div>
                 </div>
-                <GoogleSerpPreview
-                  siteName={agencyName || 'Kraft Your Trip'}
-                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
-                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
-                  breadcrumb="destinations"
-                />
               </div>
             </div>
           </section>
@@ -1699,12 +1687,6 @@ export default function SettingsPage({
                     <p className="text-[11px] text-stone-400">Stored directly in database. High-resolution banner photo for About Us.</p>
                   </div>
                 </div>
-                <GoogleSerpPreview
-                  siteName={agencyName || 'Kraft Your Trip'}
-                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
-                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
-                  breadcrumb="destinations"
-                />
               </div>
             </div>
           </section>
@@ -1797,12 +1779,6 @@ export default function SettingsPage({
                     <p className="text-[11px] text-stone-400">Stored directly in database. Portrait or landscape editorial photo for Brand Philosophy.</p>
                   </div>
                 </div>
-                <GoogleSerpPreview
-                  siteName={agencyName || 'Kraft Your Trip'}
-                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
-                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
-                  breadcrumb="destinations"
-                />
               </div>
             </div>
           </section>
@@ -2261,9 +2237,20 @@ export default function SettingsPage({
                 </div>
                 <GoogleSerpPreview
                   siteName={agencyName || 'Kraft Your Trip'}
-                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
-                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
-                  breadcrumb="destinations"
+                  url="https://www.kraftyourtrip.com"
+                  breadcrumb=""
+                  title={settings.seoTitle || `${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
+                  description={
+                    settings.seoDescription ||
+                    "Kraft your perfect journey. Handcrafted travel to the world's most extraordinary places from ancient temples in Kyoto to overwater villas in the Maldives."
+                  }
+                  onSave={({ title, description }) =>
+                    setSettings({
+                      ...settings,
+                      seoTitle: title,
+                      seoDescription: description,
+                    })
+                  }
                 />
               </div>
             </div>
