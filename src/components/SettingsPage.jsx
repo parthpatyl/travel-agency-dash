@@ -6,6 +6,7 @@ import NavigationPage from './NavigationPage'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import ConfirmDialog from './ConfirmDialog'
 import { validateEmail, validatePhone, validatePercentage, validateNumber } from '../utils/validation'
+import GoogleSerpPreview from './GoogleSerpPreview'
 import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
@@ -501,6 +502,91 @@ export default function SettingsPage({
   const defaultMarkup = parseInt(settings.rules?.markup ?? settings.defaultMarkup ?? '15')
   const defaultAgentSplit = parseInt(settings.rules?.agentSplit ?? settings.defaultAgentSplit ?? '40')
   const inrToUsdRate = parseFloat(settings.inrToUsdRate ?? 0)
+  const eurToInrRate = parseFloat(settings.eurToInrRate ?? 0)
+
+  const [backups, setBackups] = useState([])
+  const [backupLoading, setBackupLoading] = useState(false)
+  const [backupCreating, setBackupCreating] = useState(false)
+
+  const getAuthToken = () => (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function' ? localStorage.getItem('kraft_token') : null)
+
+  const fetchBackups = useCallback(async () => {
+    const token = getAuthToken()
+    if (!token) return
+    try {
+      const res = await fetch(`${API_URL}/api/backups`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setBackups(data.backups || [])
+      }
+    } catch {
+      // ignore if offline
+    } finally {
+      setBackupLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const token = getAuthToken()
+    if (!token) return
+    fetch(`${API_URL}/api/backups`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setBackups(data.backups || [])
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  const handleCreateBackup = async () => {
+    const token = getAuthToken()
+    if (!token) return
+    setBackupCreating(true)
+    try {
+      const res = await fetch(`${API_URL}/api/backups`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (res.ok) {
+        if (addNotification) addNotification('Database backup snapshot created!', 'success')
+        await fetchBackups()
+      } else {
+        const err = await res.json().catch(() => ({}))
+        if (addNotification) addNotification(err.error || 'Backup failed', 'error')
+      }
+    } catch {
+      if (addNotification) addNotification('Failed to reach backend for backup', 'error')
+    } finally {
+      setBackupCreating(false)
+    }
+  }
+
+  const handleDownloadBackup = async (filename) => {
+    const token = getAuthToken()
+    if (!token) return
+    try {
+      const res = await fetch(`${API_URL}/api/backups/${encodeURIComponent(filename)}/download`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (!res.ok) throw new Error('Download failed')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      if (addNotification) addNotification('Could not download backup snapshot', 'error')
+    }
+  }
 
   const setDefaultMarkup = (val) => {
     setSettings({
@@ -522,6 +608,13 @@ export default function SettingsPage({
     setSettings({
       ...settings,
       inrToUsdRate: parseFloat(val) || 0
+    })
+  }
+
+  const setEurToInrRate = (val) => {
+    setSettings({
+      ...settings,
+      eurToInrRate: parseFloat(val) || 0
     })
   }
 
@@ -1216,6 +1309,12 @@ export default function SettingsPage({
                     )
                   })}
                 </div>
+                <GoogleSerpPreview
+                  siteName={agencyName || 'Kraft Your Trip'}
+                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
+                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
+                  breadcrumb="destinations"
+                />
               </div>
             </div>
           </section>
@@ -1307,6 +1406,12 @@ export default function SettingsPage({
                     <p className="text-[11px] text-stone-400">Stored directly in database. High-resolution banner photo for the bottom conversion card.</p>
                   </div>
                 </div>
+                <GoogleSerpPreview
+                  siteName={agencyName || 'Kraft Your Trip'}
+                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
+                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
+                  breadcrumb="destinations"
+                />
               </div>
             </div>
           </section>
@@ -1594,6 +1699,12 @@ export default function SettingsPage({
                     <p className="text-[11px] text-stone-400">Stored directly in database. High-resolution banner photo for About Us.</p>
                   </div>
                 </div>
+                <GoogleSerpPreview
+                  siteName={agencyName || 'Kraft Your Trip'}
+                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
+                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
+                  breadcrumb="destinations"
+                />
               </div>
             </div>
           </section>
@@ -1686,6 +1797,12 @@ export default function SettingsPage({
                     <p className="text-[11px] text-stone-400">Stored directly in database. Portrait or landscape editorial photo for Brand Philosophy.</p>
                   </div>
                 </div>
+                <GoogleSerpPreview
+                  siteName={agencyName || 'Kraft Your Trip'}
+                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
+                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
+                  breadcrumb="destinations"
+                />
               </div>
             </div>
           </section>
@@ -2041,7 +2158,7 @@ export default function SettingsPage({
                     rows={2}
                     value={agencyAddress}
                     onChange={(e) => setAgencyAddress(e.target.value)}
-                    placeholder="e.g. 456 Sandstone Ave, Suite 100, San Francisco, CA"
+                    placeholder="e.g. Mumbai, Maharashtra, India"
                     className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
                   />
                 </div>
@@ -2126,7 +2243,7 @@ export default function SettingsPage({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <span className="text-[10px] uppercase font-bold text-stone-400 block">Address</span>
-                      <span className="text-stone-200 leading-tight block mt-0.5">{agencyAddress || '456 Sandstone Ave, Suite 100'}</span>
+                      <span className="text-stone-200 leading-tight block mt-0.5">{agencyAddress || 'Mumbai, Maharashtra, India'}</span>
                     </div>
                     <div>
                       <span className="text-[10px] uppercase font-bold text-stone-400 block">Phone</span>
@@ -2142,6 +2259,12 @@ export default function SettingsPage({
                     </div>
                   </div>
                 </div>
+                <GoogleSerpPreview
+                  siteName={agencyName || 'Kraft Your Trip'}
+                  title={`${agencyName || 'Kraft Your Trip'} | Luxury Travel Experiences`}
+                  description={agencyTagline || 'Handcrafting bespoke luxury travel experiences across the globe.'}
+                  breadcrumb="destinations"
+                />
               </div>
             </div>
           </section>
@@ -2206,9 +2329,64 @@ export default function SettingsPage({
                   onChange={(e) => setInrToUsdRate(e.target.value)}
                   className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg font-bold"
                 />
-                <span className="text-[10px] text-stone-400">Conversion multiplier for international currency quotes.</span>
+                <span className="text-[10px] text-stone-400">1 USD in INR (e.g. 85) for USD/INR conversion.</span>
+              </div>
+
+              <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl space-y-1">
+                <label className="block text-[11px] font-bold text-stone-600 uppercase">EUR / INR Exchange Multiplier</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  value={eurToInrRate}
+                  onChange={(e) => setEurToInrRate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg font-bold"
+                />
+                <span className="text-[10px] text-stone-400">1 EUR in INR (e.g. 92) for EUR conversion.</span>
               </div>
             </div>
+          </section>
+
+          {/* Database Backups */}
+          <section className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-stone-900 tracking-tight">Database Backups</h3>
+                <p className="text-xs text-stone-500">Automated daily JSON snapshots (retaining latest 7) across all packages, clients, bookings, enquiries, and settings.</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCreateBackup}
+                disabled={backupCreating}
+                className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {backupCreating ? 'Creating Backup...' : 'Create Backup Now'}
+              </button>
+            </div>
+            {backupLoading ? (
+              <p className="text-xs text-stone-400">Loading snapshots...</p>
+            ) : backups.length === 0 ? (
+              <p className="text-xs text-stone-400 italic">No snapshots available yet. Click &quot;Create Backup Now&quot; to generate one.</p>
+            ) : (
+              <div className="divide-y divide-stone-100 border border-stone-200 rounded-xl overflow-hidden">
+                {backups.slice(0, 8).map((b) => (
+                  <div key={b.filename} className="flex items-center justify-between px-4 py-2.5 bg-stone-50/40 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-mono font-semibold text-stone-800 truncate block">{b.filename}</span>
+                      <span className="text-[10px] text-stone-400">
+                        {(b.sizeBytes / 1024).toFixed(1)} KB · {new Date(b.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadBackup(b.filename)}
+                      className="px-3 py-1 bg-white border border-stone-200 hover:bg-stone-100 rounded-lg text-[11px] font-semibold text-stone-700 cursor-pointer shrink-0"
+                    >
+                      Download
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Open-Meteo Weather Cache Control */}

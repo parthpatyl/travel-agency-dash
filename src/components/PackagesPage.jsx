@@ -2,8 +2,10 @@ import { useState, useRef, useEffect } from 'react'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import PackageBrochureModal from './PackageBrochureModal'
-import { SmartMarkdown, SmartMarkdownInline } from '../utils/markdownUtils'
-import { formatTravelMarkdown, splitBulletedItems, flattenBulletedItems } from '../utils/markdownHelpers'
+import EditableBulletList from './EditableBulletList'
+import GoogleSerpPreview from './GoogleSerpPreview'
+import { SmartMarkdown } from '../utils/markdownUtils'
+import { formatTravelMarkdown, flattenBulletedItems } from '../utils/markdownHelpers'
 import { validatePrice, validateInteger } from '../utils/validation'
 import OptimizedImage from './OptimizedImage'
 
@@ -23,78 +25,31 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
 
-function BulkItemPasteDrawer({ onAddItems, label = "items" }) {
-  const [open, setOpen] = useState(false)
-  const [rawText, setRawText] = useState('')
+const CURRENCY_META = {
+  INR: { symbol: '₹', locale: 'en-IN', label: 'INR (₹)' },
+  USD: { symbol: '$', locale: 'en-US', label: 'USD ($)' },
+  EUR: { symbol: '€', locale: 'de-DE', label: 'EUR (€)' },
+}
 
-  const previewItems = rawText.trim() ? splitBulletedItems(rawText) : []
+function formatZeroPaddedDuration(days, nights) {
+  const d = Math.max(1, parseInt(days, 10) || 1)
+  const n = nights !== undefined && nights !== '' && !isNaN(parseInt(nights, 10))
+    ? Math.max(0, parseInt(nights, 10))
+    : Math.max(0, d - 1)
+  return `${String(d).padStart(2, '0')} Days / ${String(n).padStart(2, '0')} Nights`
+}
 
-  const handleApply = () => {
-    if (previewItems.length > 0) {
-      onAddItems(previewItems)
-      setRawText('')
-      setOpen(false)
-    }
-  }
-
-  return (
-    <div className="mt-1.5 text-xs">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="text-[11px] font-semibold text-amber-700 hover:text-amber-800 inline-flex items-center gap-1 cursor-pointer"
-      >
-        <span>{open ? '▼ Hide' : '▶ Bulk Paste & Auto-Split'}</span>
-        <span className="text-stone-400 font-normal">({label} from brochure/PDF)</span>
-      </button>
-
-      {open && (
-        <div className="mt-2 p-3 bg-stone-50 border border-stone-200 rounded-lg space-y-2">
-          <p className="text-[11px] text-stone-500">
-            Paste unformatted text, sentences, or bulleted paragraphs below. We will automatically detect sentence boundaries, periods, and travel bullet phrases.
-          </p>
-          <textarea
-            rows={3}
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            placeholder={`Paste raw ${label} text here (e.g. Air Fare. Personal expenses. Guide charges. Room heater charges...)`}
-            className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none font-sans"
-          />
-          {rawText.trim() && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold text-stone-700">
-                  ✨ Detected {previewItems.length} {previewItems.length === 1 ? 'item' : 'items'}:
-                </span>
-                <button
-                  type="button"
-                  onClick={handleApply}
-                  disabled={previewItems.length === 0}
-                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white rounded-md text-[11px] font-bold shadow-xs cursor-pointer"
-                >
-                  Add {previewItems.length} {previewItems.length === 1 ? 'Bullet' : 'Bullets'} to List
-                </button>
-              </div>
-              <div className="max-h-28 overflow-y-auto space-y-1 p-2 bg-white rounded border border-stone-200">
-                {previewItems.map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-1.5 text-[11px] text-stone-700">
-                    <span className="text-stone-400 font-bold select-none">•</span>
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
+function formatCurrencyAmount(amount, currency = 'INR') {
+  const meta = CURRENCY_META[currency] || CURRENCY_META.INR
+  const num = Number(amount) || 0
+  return `${meta.symbol}${num.toLocaleString(meta.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 export default function PackagesPage({ packages, setPackages, groupDepartures = [], setGroupDepartures, settings, addNotification, onBookForPackage, user, token, initialSelectedPackageId, onSelectPackage }) {
   const [selectedPackage, setSelectedPackage] = useState(null)
   const [filterRegion, setFilterRegion] = useState('All')
   const [filterCategory, setFilterCategory] = useState('All')
+  const [filterVisibility, setFilterVisibility] = useState('all')
   const [showAddPackageForm, setShowAddPackageForm] = useState(false)
   const [bespokeMode, setBespokeMode] = useState(false)
   const [brochurePkg, setBrochurePkg] = useState(null)
@@ -187,6 +142,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   // New Package Form States
   const [pkgName, setPkgName] = useState('')
   const [pkgDays, setPkgDays] = useState('5')
+  const [pkgNights, setPkgNights] = useState('4')
+  const [pkgCurrency, setPkgCurrency] = useState('INR')
   const [pkgPrice, setPkgPrice] = useState('3000')
   const [pkgCostPrice, setPkgCostPrice] = useState('')
   const [pkgRegion, setPkgRegion] = useState('Asia')
@@ -206,6 +163,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgDescription, setPkgDescription] = useState('')
   const [pkgTerms, setPkgTerms] = useState('')
   const [pkgTermsTab, setPkgTermsTab] = useState('write')
+  const [pkgSpecialNotes, setPkgSpecialNotes] = useState('')
+  const [pkgSpecialNotesTab, setPkgSpecialNotesTab] = useState('write')
   const [pkgHighlights, setPkgHighlights] = useState([])
   const [pkgHighlightInput, setPkgHighlightInput] = useState('')
   const [pkgInclusionsList, setPkgInclusionsList] = useState([])
@@ -213,8 +172,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgExclusions, setPkgExclusions] = useState([])
   const [pkgExclusionInput, setPkgExclusionInput] = useState('')
   const [isScheduledDeparture, setIsScheduledDeparture] = useState(false)
-  const [pkgDepartureDate, setPkgDepartureDate] = useState('')
-  const [pkgReturnDate, setPkgReturnDate] = useState('')
+  const [pkgDepartureRanges, setPkgDepartureRanges] = useState([{ departureDate: '', returnDate: '', slotsTotal: '' }])
   // Add Package Form Itinerary States
   const [pkgFormItinerary, setPkgFormItinerary] = useState([])
   const [pkgFormDayNum, setPkgFormDayNum] = useState('1')
@@ -227,9 +185,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [showEditPackageForm, setShowEditPackageForm] = useState(false)
   const [editPkgName, setEditPkgName] = useState('')
   const [editPkgDays, setEditPkgDays] = useState('5')
+  const [editPkgNights, setEditPkgNights] = useState('4')
+  const [editPkgCurrency, setEditPkgCurrency] = useState('INR')
   const [editPkgPrice, setEditPkgPrice] = useState('3000')
   const [editPkgCostPrice, setEditPkgCostPrice] = useState('')
-  const [priceInUsd, setPriceInUsd] = useState(false)
   const [editPkgRegion, setEditPkgRegion] = useState('Asia')
   const [editPkgWeatherCity, setEditPkgWeatherCity] = useState('')
   const [editPkgCategory, setEditPkgCategory] = useState('standard')
@@ -247,6 +206,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgDescription, setEditPkgDescription] = useState('')
   const [editPkgTerms, setEditPkgTerms] = useState('')
   const [editPkgTermsTab, setEditPkgTermsTab] = useState('write')
+  const [editPkgSpecialNotes, setEditPkgSpecialNotes] = useState('')
+  const [editPkgSpecialNotesTab, setEditPkgSpecialNotesTab] = useState('write')
+  const [editPkgIsPublished, setEditPkgIsPublished] = useState(true)
   const [editPkgHighlights, setEditPkgHighlights] = useState([])
   const [editPkgHighlightInput, setEditPkgHighlightInput] = useState('')
   const [editPkgInclusionsList, setEditPkgInclusionsList] = useState([])
@@ -372,8 +334,42 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const filteredPackages = packages.filter(p => {
     if (filterRegion !== 'All' && p.region !== filterRegion) return false
     if (filterCategory !== 'All' && (p.category || 'standard') !== filterCategory) return false
+    if (filterVisibility === 'published' && p.isPublished === false) return false
+    if (filterVisibility === 'hidden' && p.isPublished !== false) return false
     return true
   })
+
+  const handleToggleVisibility = async (pkg, e) => {
+    if (e) e.stopPropagation()
+    if (!canWritePackage) {
+      if (addNotification) addNotification('You do not have permission to update package visibility', 'error')
+      return
+    }
+    const nextPublished = pkg.isPublished === false
+    const updatedPkg = { ...pkg, isPublished: nextPublished }
+    setPackages(prev => prev.map(p => p.id === pkg.id ? updatedPkg : p))
+    if (selectedPackage?.id === pkg.id) {
+      setSelectedPackage(updatedPkg)
+    }
+    try {
+      await fetch(`${API_URL}/api/packages/${pkg.id}/visibility`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ isPublished: nextPublished })
+      })
+    } catch {
+      // offline fallback
+    }
+    if (addNotification) {
+      addNotification(
+        nextPublished ? `Package "${pkg.name}" republished to live site` : `Package "${pkg.name}" hidden from live site`,
+        'success'
+      )
+    }
+  }
 
   // Calculates Margin metrics
   const cost = parseFloat(calcCost) || 0
@@ -451,9 +447,14 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     }
     setEditPkgName(pkg.name)
     const durationStr = pkg.duration || ''
-    const match = durationStr.match(/(\d+)\s*Day/i)
-    const parsedDays = match ? match[1] : durationStr.replace(/\D/g, '')
-    setEditPkgDays(parsedDays || '5')
+    const dayMatch = durationStr.match(/(\d+)\s*Day/i)
+    const nightMatch = durationStr.match(/(\d+)\s*Night/i)
+    const parsedDays = pkg.days != null ? String(pkg.days) : (dayMatch ? dayMatch[1] : durationStr.replace(/\D/g, ''))
+    const numericDays = Math.max(1, parseInt(parsedDays, 10) || 5)
+    const parsedNights = pkg.nights != null ? String(pkg.nights) : (nightMatch ? nightMatch[1] : String(Math.max(0, numericDays - 1)))
+    setEditPkgDays(String(numericDays))
+    setEditPkgNights(parsedNights)
+    setEditPkgCurrency(pkg.currency || 'INR')
     setEditPkgPrice(pkg.basePrice != null ? pkg.basePrice.toString() : '0')
     setEditPkgCostPrice(pkg.costPrice != null ? pkg.costPrice.toString() : '')
     setEditPkgRegion(pkg.region || 'Asia')
@@ -470,6 +471,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     })
     setEditPkgDescription(pkg.description || '')
     setEditPkgTerms(pkg.termsAndConditions || '')
+    setEditPkgSpecialNotes(pkg.specialNotes || '')
+    setEditPkgIsPublished(pkg.isPublished !== false)
     setEditPkgHighlights(pkg.highlights || [])
     setEditPkgHighlightInput('')
     setEditPkgInclusionsList(pkg.inclusions || [])
@@ -490,6 +493,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
   const handleSaveEditPackage = async (e) => {
     e.preventDefault()
+    if (editFormTab !== 'terms') return
     if (!editPkgName || !editPkgDays || !editPkgPrice || !editPkgDescription || (!editPkgIsBespoke && !editPkgSlots)) {
       if (addNotification) {
         const missing = []
@@ -534,7 +538,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     const updated = {
       ...selectedPackage,
       name: editPkgName,
-      duration: `${editPkgDays} Days`,
+      duration: formatZeroPaddedDuration(editPkgDays, editPkgNights),
+      days: parseInt(editPkgDays, 10) || 1,
+      nights: parseInt(editPkgNights, 10) || 0,
+      currency: editPkgCurrency || 'INR',
       basePrice: parseFloat((editPkgPrice || '').replace(/,/g, '')) || 0,
       costPrice: editPkgCostPrice ? parseFloat((editPkgCostPrice || '').replace(/,/g, '')) : (selectedPackage.costPrice != null ? selectedPackage.costPrice : null),
       region: editPkgRegion,
@@ -545,6 +552,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       heroImage: editPkgHeroImage,
       description: editPkgDescription,
       termsAndConditions: editPkgTerms,
+      specialNotes: editPkgSpecialNotes,
+      isPublished: editPkgIsPublished,
       highlights: editPkgHighlights,
       inclusions: editPkgInclusionsList,
       exclusions: editPkgExclusions,
@@ -618,12 +627,13 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     }
   }
 
-  const handleAddPackage = (e) => {
+  const handleAddPackage = async (e) => {
     if (!canCreatePackage) {
       if (addNotification) addNotification('You do not have permission to create packages', 'error')
       return
     }
     e.preventDefault()
+    if (addFormTab !== 'terms') return
     if (!pkgName || !pkgDays || !pkgPrice || !pkgDescription || (!bespokeMode && !pkgSlots)) {
       if (addNotification) {
         const missing = []
@@ -668,7 +678,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     const newPkgObj = {
       id: `PKG-${crypto.randomUUID()}`,
       name: pkgName,
-      duration: `${pkgDays} Days`,
+      duration: formatZeroPaddedDuration(pkgDays, pkgNights),
+      days: parseInt(pkgDays, 10) || 1,
+      nights: parseInt(pkgNights, 10) || 0,
+      currency: pkgCurrency || 'INR',
       basePrice: parseFloat((pkgPrice || '').replace(/,/g, '')) || 0,
       costPrice: pkgCostPrice ? parseFloat((pkgCostPrice || '').replace(/,/g, '')) : null,
       region: pkgRegion,
@@ -681,6 +694,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       itinerary: pkgFormItinerary,
       description: pkgDescription,
       termsAndConditions: pkgTerms,
+      specialNotes: pkgSpecialNotes,
+      isPublished: true,
       highlights: pkgHighlights,
       inclusions: pkgInclusionsList,
       exclusions: pkgExclusions,
@@ -692,47 +707,70 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPackages([newPkgObj, ...packages])
     setSelectedPackage(newPkgObj)
     setShowAddPackageForm(false)
+    setAddFormTab('basic')
 
-    // Save package to backend API
-    fetch(`${API_URL}/api/packages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify(newPkgObj)
-    }).catch(err => console.error('Failed to persist package:', err))
+    // Save package to backend API, then persist any scheduled departure batches
+    const validRanges = isScheduledDeparture
+      ? pkgDepartureRanges.filter(r => r.departureDate && r.returnDate)
+      : []
 
-    // Create Group Departure if marked as scheduled departure
-    if (isScheduledDeparture && pkgDepartureDate && pkgReturnDate) {
-      const newDepObj = {
-        id: `temp-group-${Date.now()}`,
-        packageId: newPkgObj.id,
-        packageName: newPkgObj.name,
-        packageRegion: newPkgObj.region,
-        packageDuration: newPkgObj.duration,
-        packageCardImage: newPkgObj.cardImage,
-        packageBasePrice: newPkgObj.basePrice,
-        title: `${newPkgObj.name} Scheduled Departure`,
-        departureDate: pkgDepartureDate,
-        returnDate: pkgReturnDate,
-        slots: newPkgObj.slots || { booked: 0, total: parseInt(pkgSlots) || 15 },
-        slotsTotal: newPkgObj.slots?.total || parseInt(pkgSlots) || 15,
-        slotsBooked: 0,
-        costPrice: parseFloat(pkgCostPrice) || 0,
-        ctaBadge: 'Guaranteed Departure',
-        inclusions: pkgInclusionsList,
-        exclusions: pkgExclusions,
-        highlights: pkgHighlights,
-        itinerary: pkgFormItinerary || [],
-        termsAndConditions: pkgTerms,
-        status: 'scheduled',
-        priceModifier: 0,
-        notes: newPkgObj.description
+    try {
+      const pkgRes = await fetch(`${API_URL}/api/packages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(newPkgObj)
+      })
+      const savedPkg = pkgRes.ok ? await pkgRes.json() : newPkgObj
+
+      if (validRanges.length > 0) {
+        const createdDepartures = []
+        for (let idx = 0; idx < validRanges.length; idx++) {
+          const range = validRanges[idx]
+          const batchSlots = parseInt(range.slotsTotal, 10) || savedPkg.slots?.total || parseInt(pkgSlots, 10) || 15
+          const depPayload = {
+            packageId: savedPkg.id,
+            title: validRanges.length > 1
+              ? `${savedPkg.name} — Batch ${idx + 1}`
+              : `${savedPkg.name} Scheduled Departure`,
+            departureDate: range.departureDate,
+            returnDate: range.returnDate,
+            slotsTotal: batchSlots,
+            costPrice: parseFloat(pkgCostPrice) || 0,
+            ctaBadge: 'Guaranteed Departure',
+            inclusions: pkgInclusionsList,
+            exclusions: pkgExclusions,
+            highlights: pkgHighlights,
+            itinerary: pkgFormItinerary || [],
+            termsAndConditions: pkgTerms,
+            status: 'scheduled',
+            priceModifier: 0,
+            notes: savedPkg.description
+          }
+          try {
+            const depRes = await fetch(`${API_URL}/api/group-departures`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify(depPayload)
+            })
+            if (depRes.ok) {
+              createdDepartures.push(await depRes.json())
+            }
+          } catch (err) {
+            console.error('Failed to persist group departure:', err)
+          }
+        }
+        if (createdDepartures.length > 0 && setGroupDepartures) {
+          setGroupDepartures(prev => [...(prev || groupDepartures || []), ...createdDepartures])
+        }
       }
-      if (setGroupDepartures) {
-        setGroupDepartures(prev => [...(prev || groupDepartures || []), newDepObj])
-      }
+    } catch (err) {
+      console.error('Failed to persist package:', err)
     }
 
     if (addNotification) {
@@ -742,6 +780,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     // Reset fields
     setPkgName('')
     setPkgDays('5')
+    setPkgNights('4')
+    setPkgCurrency('INR')
     setPkgPrice('3000')
     setPkgCostPrice('')
     setPkgRegion('Asia')
@@ -750,8 +790,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgSlots('15')
     setPkgCategoryIds([])
     setIsScheduledDeparture(false)
-    setPkgDepartureDate('')
-    setPkgReturnDate('')
+    setPkgDepartureRanges([{ departureDate: '', returnDate: '', slotsTotal: '' }])
+    setPkgSpecialNotes('')
     setPkgFormItinerary([])
     setPkgFormDayNum('1')
     setPkgFormDayTitle('')
@@ -968,6 +1008,23 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   {cat === 'All' ? 'All Categories' : cat.charAt(0).toUpperCase() + cat.slice(1)}
                 </button>
               ))}
+              <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider ml-3 mr-1">Visibility:</span>
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'published', label: 'Published' },
+                { key: 'hidden', label: 'Hidden' },
+              ].map(v => (
+                <button
+                  key={v.key}
+                  onClick={() => setFilterVisibility(v.key)}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${filterVisibility === v.key
+                    ? 'bg-stone-800 text-white shadow-sm'
+                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                    }`}
+                >
+                  {v.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -997,6 +1054,23 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             <span>High Demand</span>
                           </span>
                         )}
+                        {pkg.isPublished === false && (
+                          <span className="px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-stone-200 text-stone-700 border border-stone-300">
+                            Hidden
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleVisibility(pkg, e)}
+                          title={pkg.isPublished === false ? 'Republish to live site' : 'Hide from live site'}
+                          className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
+                            pkg.isPublished === false
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-stone-50 text-stone-500 border-stone-200 hover:text-stone-800 hover:bg-stone-100'
+                          }`}
+                        >
+                          {pkg.isPublished === false ? 'Republish' : 'Hide'}
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => handleToggleHighDemand(pkg, e)}
@@ -1302,6 +1376,20 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {canWritePackage && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleVisibility(selectedPackage, e)}
+                      className={`p-1.5 px-2.5 rounded-lg border font-semibold transition-all cursor-pointer text-[11px] ${
+                        selectedPackage.isPublished === false
+                          ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                          : 'border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-600'
+                      }`}
+                      title={selectedPackage.isPublished === false ? 'Republish to live site' : 'Hide from live site'}
+                    >
+                      {selectedPackage.isPublished === false ? 'Republish' : 'Hide'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setBrochurePkg(selectedPackage)}
@@ -1684,7 +1772,15 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
               </button>
             </div>
             
-            <form onSubmit={handleAddPackage} className="flex flex-col flex-1 min-h-0 overflow-hidden p-6 pt-4">
+            <form
+              onSubmit={handleAddPackage}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && addFormTab !== 'terms' && e.target.tagName !== 'TEXTAREA') {
+                  e.preventDefault()
+                }
+              }}
+              className="flex flex-col flex-1 min-h-0 overflow-hidden p-6 pt-4"
+            >
               {/* Modal Step Navigation Bar */}
               <div className="flex border border-stone-200 bg-stone-100/70 rounded-xl p-1 gap-1 mb-4 shrink-0">
                 <button
@@ -1774,26 +1870,70 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Duration (Days) <span className="text-rose-500">*</span></label>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Days <span className="text-rose-500">*</span></label>
                         <input
                           type="number"
                           required
                           min="1"
-                          max="30"
-                          placeholder="e.g. 5"
+                          max="60"
+                          placeholder="e.g. 8"
                           value={pkgDays}
-                          onChange={(e) => setPkgDays(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setPkgDays(val)
+                            const d = parseInt(val, 10)
+                            if (!isNaN(d) && d >= 1) {
+                              setPkgNights(String(Math.max(0, d - 1)))
+                            }
+                          }}
                           className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Base Price (INR) · Retail <span className="text-rose-500">*</span></label>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Nights <span className="text-rose-500">*</span></label>
                         <input
                           type="number"
                           required
-                          min="100"
+                          min="0"
+                          max="60"
+                          placeholder="e.g. 7"
+                          value={pkgNights}
+                          onChange={(e) => setPkgNights(e.target.value)}
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Currency</label>
+                        <select
+                          aria-label="Package Currency"
+                          value={pkgCurrency}
+                          onChange={(e) => setPkgCurrency(e.target.value)}
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs font-bold text-stone-800 outline-none"
+                        >
+                          <option value="INR">INR (₹)</option>
+                          <option value="USD">USD ($)</option>
+                          <option value="EUR">EUR (€)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Formatted</label>
+                        <div className="h-[38px] flex items-center px-2.5 bg-amber-50/70 border border-amber-200/80 rounded-lg text-[11px] font-bold text-amber-800 truncate">
+                          {formatZeroPaddedDuration(pkgDays, pkgNights)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                          Base Price ({pkgCurrency}) · Retail <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min="1"
                           placeholder="e.g. 3500"
                           value={pkgPrice}
                           onChange={(e) => setPkgPrice(e.target.value)}
@@ -1801,7 +1941,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Cost Price (INR) · Supplier</label>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                          Cost Price ({pkgCurrency}) · Supplier
+                        </label>
                         <input
                           type="number"
                           min="0"
@@ -1817,8 +1959,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     {(() => {
                       const base = parseFloat((pkgPrice || '').replace(/,/g, '')) || 0
                       const cost = parseFloat((pkgCostPrice || '').replace(/,/g, '')) || 0
-                      const marginINR = base - cost
-                      const marginPct = cost > 0 ? (marginINR / cost) * 100 : 0
+                      const marginAmt = base - cost
+                      const marginPct = cost > 0 ? (marginAmt / cost) * 100 : 0
                       const defaultMarkupPct = parseFloat(settings?.rules?.markup ?? settings?.defaultMarkup ?? '15') || 0
                       const applyDefault = () => {
                         if (cost <= 0) return
@@ -1828,7 +1970,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       return (
                         <div className="flex items-center justify-between p-2.5 bg-[#FAF9F5] border border-stone-200/60 rounded-lg">
                           <span className="text-[11px] text-stone-600 font-semibold">
-                            Margin: <span className="text-amber-700 font-bold">₹{marginINR.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            Margin: <span className="text-amber-700 font-bold">{formatCurrencyAmount(marginAmt, pkgCurrency)}</span>
                             {cost > 0 && <span className="text-stone-400 ml-1">({marginPct.toFixed(1)}% over cost)</span>}
                           </span>
                           <button
@@ -1901,39 +2043,89 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       <p className="text-[10px] text-stone-400 mt-1">Controls the 12-month climate guide displayed on the customer site package page.</p>
                     </div>
 
-                    {/* Scheduled Departure Toggle & Dates */}
+                    {/* Scheduled Departure Toggle & Repeatable Date Ranges */}
                     <div className="p-3 bg-amber-50/50 border border-amber-200/80 rounded-xl space-y-3">
-                      <label className="flex items-center gap-2 text-xs font-bold text-stone-800 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isScheduledDeparture}
-                          onChange={(e) => setIsScheduledDeparture(e.target.checked)}
-                          className="w-4 h-4 text-amber-600 rounded focus:ring-amber-500"
-                        />
-                        Mark as Scheduled Departure (Group Tour)
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-xs font-bold text-stone-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isScheduledDeparture}
+                            onChange={(e) => setIsScheduledDeparture(e.target.checked)}
+                            className="w-4 h-4 text-amber-600 rounded focus:ring-amber-500"
+                          />
+                          Mark as Scheduled Departure (Group Tour)
+                        </label>
+                        {isScheduledDeparture && (
+                          <button
+                            type="button"
+                            onClick={() => setPkgDepartureRanges([...pkgDepartureRanges, { departureDate: '', returnDate: '', slotsTotal: '' }])}
+                            className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                          >
+                            + Add Date Range
+                          </button>
+                        )}
+                      </div>
                       {isScheduledDeparture && (
-                        <div className="grid grid-cols-2 gap-3 pt-1">
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Departure Date <span className="text-rose-500">*</span></label>
-                            <input
-                              type="date"
-                              required={isScheduledDeparture}
-                              value={pkgDepartureDate}
-                              onChange={(e) => setPkgDepartureDate(e.target.value)}
-                              className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Return Date <span className="text-rose-500">*</span></label>
-                            <input
-                              type="date"
-                              required={isScheduledDeparture}
-                              value={pkgReturnDate}
-                              onChange={(e) => setPkgReturnDate(e.target.value)}
-                              className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                            />
-                          </div>
+                        <div className="space-y-2.5 pt-1">
+                          {pkgDepartureRanges.map((range, idx) => (
+                            <div key={idx} className="grid grid-cols-12 gap-2 items-end bg-white/80 p-2 rounded-lg border border-amber-200/60">
+                              <div className="col-span-5">
+                                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Departure Date <span className="text-rose-500">*</span></label>
+                                <input
+                                  type="date"
+                                  required={isScheduledDeparture}
+                                  value={range.departureDate}
+                                  onChange={(e) => {
+                                    const next = [...pkgDepartureRanges]
+                                    next[idx] = { ...next[idx], departureDate: e.target.value }
+                                    setPkgDepartureRanges(next)
+                                  }}
+                                  className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                                />
+                              </div>
+                              <div className="col-span-4">
+                                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Return Date <span className="text-rose-500">*</span></label>
+                                <input
+                                  type="date"
+                                  required={isScheduledDeparture}
+                                  value={range.returnDate}
+                                  onChange={(e) => {
+                                    const next = [...pkgDepartureRanges]
+                                    next[idx] = { ...next[idx], returnDate: e.target.value }
+                                    setPkgDepartureRanges(next)
+                                  }}
+                                  className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                                />
+                              </div>
+                              <div className="col-span-2">
+                                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Slots</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  placeholder={pkgSlots || '15'}
+                                  value={range.slotsTotal}
+                                  onChange={(e) => {
+                                    const next = [...pkgDepartureRanges]
+                                    next[idx] = { ...next[idx], slotsTotal: e.target.value }
+                                    setPkgDepartureRanges(next)
+                                  }}
+                                  className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                                />
+                              </div>
+                              <div className="col-span-1 flex justify-end">
+                                {pkgDepartureRanges.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPkgDepartureRanges(pkgDepartureRanges.filter((_, i) => i !== idx))}
+                                    title="Remove date range"
+                                    className="p-2 text-stone-400 hover:text-rose-600 font-bold text-xs cursor-pointer"
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -2070,61 +2262,24 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       )}
                     </div>
 
-                    {/* Highlights */}
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Trip Highlights (pasting multiple bullets splits automatically)</label>
-                      <div className="flex gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={pkgHighlightInput}
-                          onChange={(e) => setPkgHighlightInput(e.target.value)}
-                          onPaste={(e) => {
-                            const pasted = e.clipboardData?.getData('text') || ''
-                            if (pasted.length > 30 || pasted.includes('\n') || pasted.includes('•') || (pasted.includes('.') && pasted.split('.').length > 2)) {
-                              e.preventDefault()
-                              const items = splitBulletedItems(pasted)
-                              if (items.length > 0) {
-                                setPkgHighlights([...pkgHighlights, ...items])
-                                setPkgHighlightInput('')
-                              }
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              if (pkgHighlightInput.trim()) {
-                                const items = splitBulletedItems(pkgHighlightInput)
-                                setPkgHighlights([...pkgHighlights, ...items])
-                                setPkgHighlightInput('')
-                              }
-                            }
-                          }}
-                          placeholder="e.g. Visit ancient temples • Cable car ride"
-                          className="flex-1 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (pkgHighlightInput.trim()) {
-                              const items = splitBulletedItems(pkgHighlightInput)
-                              setPkgHighlights([...pkgHighlights, ...items])
-                              setPkgHighlightInput('')
-                            }
-                          }}
-                          className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-                        >Add</button>
-                      </div>
-                      {pkgHighlights.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {pkgHighlights.map((item, i) => (
-                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-stone-100 border border-stone-200 rounded text-[10px] text-stone-700 font-medium">
-                              <SmartMarkdownInline>{item}</SmartMarkdownInline>
-                              <button type="button" onClick={() => setPkgHighlights(pkgHighlights.filter((_, idx) => idx !== i))} className="text-stone-400 hover:text-rose-600 cursor-pointer">&times;</button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    {/* Highlights (Edit & Preview Parity) */}
+                    <EditableBulletList
+                      label="Trip Highlights (pasting multiple bullets splits automatically)"
+                      items={pkgHighlights}
+                      onChange={setPkgHighlights}
+                      inputValue={pkgHighlightInput}
+                      onInputChange={setPkgHighlightInput}
+                      placeholder="e.g. Visit ancient temples • Cable car ride"
+                      tone="amber"
+                      bulkLabel="Highlights"
+                    />
+
+                    {/* Google SERP Preview */}
+                    <GoogleSerpPreview
+                      siteName={settings?.agencyName || 'Kraft Your Trip'}
+                      title={pkgName || 'New Luxury Package'}
+                      description={pkgDescription}
+                    />
                   </div>
                 )}
 
@@ -2354,124 +2509,66 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 {/* Step 4: Inclusions & Terms */}
                 {addFormTab === 'terms' && (
                   <div className="space-y-4">
-                    {/* Inclusions List */}
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Inclusions (detailed list, pasting bullets splits automatically)</label>
-                      <div className="flex gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={pkgInclusionInput}
-                          onChange={(e) => setPkgInclusionInput(e.target.value)}
-                          onPaste={(e) => {
-                            const pasted = e.clipboardData?.getData('text') || ''
-                            if (pasted.length > 30 || pasted.includes('\n') || pasted.includes('•') || (pasted.includes('.') && pasted.split('.').length > 2)) {
-                              e.preventDefault()
-                              const items = splitBulletedItems(pasted)
-                              if (items.length > 0) {
-                                setPkgInclusionsList([...pkgInclusionsList, ...items])
-                                setPkgInclusionInput('')
-                              }
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              if (pkgInclusionInput.trim()) {
-                                const items = splitBulletedItems(pkgInclusionInput)
-                                setPkgInclusionsList([...pkgInclusionsList, ...items])
-                                setPkgInclusionInput('')
-                              }
-                            }
-                          }}
-                          placeholder="e.g. 5-star hotel accommodation • Breakfast included"
-                          className="flex-1 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (pkgInclusionInput.trim()) {
-                              const items = splitBulletedItems(pkgInclusionInput)
-                              setPkgInclusionsList([...pkgInclusionsList, ...items])
-                              setPkgInclusionInput('')
-                            }
-                          }}
-                          className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-                        >Add</button>
-                      </div>
-                      {pkgInclusionsList.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mb-2">
-                          {pkgInclusionsList.map((item, i) => (
-                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded text-[10px] text-emerald-700 font-medium">
-                              <SmartMarkdownInline>{item}</SmartMarkdownInline>
-                              <button type="button" onClick={() => setPkgInclusionsList(pkgInclusionsList.filter((_, idx) => idx !== i))} className="text-emerald-400 hover:text-rose-600 cursor-pointer">&times;</button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <BulkItemPasteDrawer
-                        label="Inclusions"
-                        onAddItems={(items) => setPkgInclusionsList([...pkgInclusionsList, ...items])}
-                      />
-                    </div>
+                    <EditableBulletList
+                      label="Inclusions (detailed list, pasting bullets splits automatically)"
+                      items={pkgInclusionsList}
+                      onChange={setPkgInclusionsList}
+                      inputValue={pkgInclusionInput}
+                      onInputChange={setPkgInclusionInput}
+                      placeholder="e.g. 5-star hotel accommodation • Breakfast included"
+                      tone="emerald"
+                      bulkLabel="Inclusions"
+                    />
 
-                    {/* Exclusions */}
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Exclusions (pasting bullets splits automatically)</label>
-                      <div className="flex gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={pkgExclusionInput}
-                          onChange={(e) => setPkgExclusionInput(e.target.value)}
-                          onPaste={(e) => {
-                            const pasted = e.clipboardData?.getData('text') || ''
-                            if (pasted.length > 30 || pasted.includes('\n') || pasted.includes('•') || (pasted.includes('.') && pasted.split('.').length > 2)) {
-                              e.preventDefault()
-                              const items = splitBulletedItems(pasted)
-                              if (items.length > 0) {
-                                setPkgExclusions([...pkgExclusions, ...items])
-                                setPkgExclusionInput('')
-                              }
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              if (pkgExclusionInput.trim()) {
-                                const items = splitBulletedItems(pkgExclusionInput)
-                                setPkgExclusions([...pkgExclusions, ...items])
-                                setPkgExclusionInput('')
-                              }
-                            }
-                          }}
-                          placeholder="e.g. International flights • Personal expenses"
-                          className="flex-1 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (pkgExclusionInput.trim()) {
-                              const items = splitBulletedItems(pkgExclusionInput)
-                              setPkgExclusions([...pkgExclusions, ...items])
-                              setPkgExclusionInput('')
-                            }
-                          }}
-                          className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-                        >Add</button>
+                    <EditableBulletList
+                      label="Exclusions (pasting bullets splits automatically)"
+                      items={pkgExclusions}
+                      onChange={setPkgExclusions}
+                      inputValue={pkgExclusionInput}
+                      onInputChange={setPkgExclusionInput}
+                      placeholder="e.g. International flights • Personal expenses"
+                      tone="rose"
+                      bulkLabel="Exclusions"
+                    />
+
+                    {/* Special Notes / Important Information */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between items-center">
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Special Notes / Important Information</label>
+                        <div className="flex items-center gap-1 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setPkgSpecialNotesTab('write')}
+                            className={`px-2 py-0.5 rounded transition-all cursor-pointer ${pkgSpecialNotesTab === 'write' ? 'bg-amber-600 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}`}
+                          >
+                            Write
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPkgSpecialNotesTab('preview')}
+                            className={`px-2 py-0.5 rounded transition-all cursor-pointer ${pkgSpecialNotesTab === 'preview' ? 'bg-amber-600 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}`}
+                          >
+                            Preview
+                          </button>
+                        </div>
                       </div>
-                      {pkgExclusions.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mb-2">
-                          {pkgExclusions.map((item, i) => (
-                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-200 rounded text-[10px] text-rose-700 font-medium">
-                              <SmartMarkdownInline>{item}</SmartMarkdownInline>
-                              <button type="button" onClick={() => setPkgExclusions(pkgExclusions.filter((_, idx) => idx !== i))} className="text-rose-400 hover:text-rose-600 cursor-pointer">&times;</button>
-                            </span>
-                          ))}
+                      {pkgSpecialNotesTab === 'write' ? (
+                        <textarea
+                          rows="3"
+                          value={pkgSpecialNotes}
+                          onChange={(e) => setPkgSpecialNotes(e.target.value)}
+                          placeholder="e.g. Yellow fever vaccination is mandatory for travelers visiting Africa."
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y"
+                        />
+                      ) : (
+                        <div className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-lg text-xs text-stone-700 leading-relaxed min-h-[70px]">
+                          {pkgSpecialNotes.trim() ? (
+                            <SmartMarkdown content={pkgSpecialNotes} />
+                          ) : (
+                            <span className="text-stone-400 italic">No special notes entered yet.</span>
+                          )}
                         </div>
                       )}
-                      <BulkItemPasteDrawer
-                        label="Exclusions"
-                        onAddItems={(items) => setPkgExclusions([...pkgExclusions, ...items])}
-                      />
                     </div>
 
                     {/* Terms & Conditions (Markdown Support) */}
@@ -2554,8 +2651,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   </button>
                   {addFormTab !== 'terms' ? (
                     <button
+                      key="add-next-step-btn"
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.preventDefault()
                         if (addFormTab === 'basic') setAddFormTab('overview')
                         else if (addFormTab === 'overview') setAddFormTab('itinerary')
                         else if (addFormTab === 'itinerary') setAddFormTab('terms')
@@ -2566,6 +2665,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     </button>
                   ) : (
                     <button
+                      key="add-submit-pkg-btn"
                       type="submit"
                       className="px-5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
                     >
@@ -2595,7 +2695,15 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
               </button>
             </div>
 
-            <form onSubmit={handleSaveEditPackage} className="flex flex-col flex-1 min-h-0 overflow-hidden p-6 pt-4">
+            <form
+              onSubmit={handleSaveEditPackage}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && editFormTab !== 'terms' && e.target.tagName !== 'TEXTAREA') {
+                  e.preventDefault()
+                }
+              }}
+              className="flex flex-col flex-1 min-h-0 overflow-hidden p-6 pt-4"
+            >
               {!canWritePackage && <ReadOnlyBanner message="View-only mode — you can view but not edit this package" />}
               <fieldset disabled={!canWritePackage} className="flex flex-col flex-1 min-h-0 overflow-hidden space-y-4">
                 {/* Modal Step Navigation Bar */}
@@ -2687,88 +2795,88 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Duration (Days) <span className="text-rose-500">*</span></label>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Days <span className="text-rose-500">*</span></label>
                           <input
                             type="number"
                             required
                             min="1"
-                            max="30"
-                            placeholder="e.g. 5"
+                            max="60"
+                            placeholder="e.g. 8"
                             value={editPkgDays}
-                            onChange={(e) => setEditPkgDays(e.target.value)}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setEditPkgDays(val)
+                              const d = parseInt(val, 10)
+                              if (!isNaN(d) && d >= 1) {
+                                setEditPkgNights(String(Math.max(0, d - 1)))
+                              }
+                            }}
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                            Base Price · Retail <span className="text-rose-500">*</span>
-                            <span className="ml-1 text-amber-600">{priceInUsd ? 'USD' : '₹'}</span>
-                          </label>
-                          <div className="flex gap-1.5 items-center">
-                            <input
-                              type="number"
-                              required
-                              min="0"
-                              step={priceInUsd ? '0.01' : '1'}
-                              placeholder={priceInUsd ? 'e.g. 409.36' : 'e.g. 35000'}
-                              value={(() => {
-                                const rate = parseFloat(settings.inrToUsdRate ?? 0)
-                                if (priceInUsd && rate > 0 && editPkgPrice) {
-                                  return (parseFloat(editPkgPrice) / rate).toFixed(2)
-                                }
-                                return editPkgPrice
-                              })()}
-                              onChange={(e) => {
-                                const rate = parseFloat(settings.inrToUsdRate ?? 0)
-                                if (priceInUsd && rate > 0) {
-                                  setEditPkgPrice((parseFloat(e.target.value) * rate).toString())
-                                } else {
-                                  setEditPkgPrice(e.target.value)
-                                }
-                              }}
-                              className="w-full min-w-0 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setPriceInUsd(v => !v)}
-                              disabled={!parseFloat(settings.inrToUsdRate ?? 0)}
-                              title={!parseFloat(settings.inrToUsdRate ?? 0) ? 'Set exchange rate in Settings first' : 'Toggle INR / USD'}
-                              className={`shrink-0 px-2.5 py-[9px] text-[10px] font-bold rounded-lg border transition-all cursor-pointer ${priceInUsd
-                                ? 'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
-                                : 'bg-stone-100 text-stone-500 border-stone-200 hover:bg-stone-200'
-                                } disabled:opacity-40 disabled:cursor-not-allowed`}
-                            >
-                              {priceInUsd ? 'USD' : '₹'}
-                            </button>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Nights <span className="text-rose-500">*</span></label>
+                          <input
+                            type="number"
+                            required
+                            min="0"
+                            max="60"
+                            placeholder="e.g. 7"
+                            value={editPkgNights}
+                            onChange={(e) => setEditPkgNights(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Currency</label>
+                          <select
+                            aria-label="Edit Package Currency"
+                            value={editPkgCurrency}
+                            onChange={(e) => setEditPkgCurrency(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs font-bold text-stone-800 outline-none"
+                          >
+                            <option value="INR">INR (₹)</option>
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Formatted</label>
+                          <div className="h-[38px] flex items-center px-2.5 bg-amber-50/70 border border-amber-200/80 rounded-lg text-[11px] font-bold text-amber-800 truncate">
+                            {formatZeroPaddedDuration(editPkgDays, editPkgNights)}
                           </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                            Base Price ({editPkgCurrency}) · Retail <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            min="0"
+                            step="any"
+                            placeholder="e.g. 35000"
+                            value={editPkgPrice}
+                            onChange={(e) => setEditPkgPrice(e.target.value)}
+                            className="w-full min-w-0 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                          />
                         </div>
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                            Cost Price · Supplier
-                            <span className="ml-1 text-stone-400">{priceInUsd ? 'USD' : '₹'}</span>
+                            Cost Price ({editPkgCurrency}) · Supplier
                           </label>
                           <input
                             type="number"
                             min="0"
-                            step={priceInUsd ? '0.01' : '1'}
-                            placeholder={priceInUsd ? 'e.g. 292.40' : 'e.g. 25000'}
-                            value={(() => {
-                              const rate = parseFloat(settings.inrToUsdRate ?? 0)
-                              if (priceInUsd && rate > 0 && editPkgCostPrice) {
-                                return (parseFloat(editPkgCostPrice) / rate).toFixed(2)
-                              }
-                              return editPkgCostPrice
-                            })()}
-                            onChange={(e) => {
-                              const rate = parseFloat(settings.inrToUsdRate ?? 0)
-                              if (priceInUsd && rate > 0) {
-                                setEditPkgCostPrice((parseFloat(e.target.value) * rate).toString())
-                              } else {
-                                setEditPkgCostPrice(e.target.value)
-                              }
-                            }}
+                            step="any"
+                            placeholder="e.g. 25000"
+                            value={editPkgCostPrice}
+                            onChange={(e) => setEditPkgCostPrice(e.target.value)}
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           />
                         </div>
@@ -2778,8 +2886,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       {(() => {
                         const base = parseFloat((editPkgPrice || '').replace(/,/g, '')) || 0
                         const cost = parseFloat((editPkgCostPrice || '').replace(/,/g, '')) || 0
-                        const marginINR = base - cost
-                        const marginPct = cost > 0 ? (marginINR / cost) * 100 : 0
+                        const marginAmt = base - cost
+                        const marginPct = cost > 0 ? (marginAmt / cost) * 100 : 0
                         const defaultMarkupPct = parseFloat(settings?.rules?.markup ?? settings?.defaultMarkup ?? '15') || 0
                         const applyDefault = () => {
                           if (cost <= 0) return
@@ -2789,7 +2897,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         return (
                           <div className="flex items-center justify-between p-2.5 bg-[#FAF9F5] border border-stone-200/60 rounded-lg">
                             <span className="text-[11px] text-stone-600 font-semibold">
-                              Margin: <span className="text-amber-700 font-bold">₹{marginINR.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                              Margin: <span className="text-amber-700 font-bold">{formatCurrencyAmount(marginAmt, editPkgCurrency)}</span>
                               {cost > 0 && <span className="text-stone-400 ml-1">({marginPct.toFixed(1)}% over cost)</span>}
                             </span>
                             <button
@@ -3015,61 +3123,24 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         )}
                       </div>
 
-                      {/* Highlights */}
-                      <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Trip Highlights (pasting multiple bullets splits automatically)</label>
-                        <div className="flex gap-2 mb-2">
-                          <input
-                            type="text"
-                            value={editPkgHighlightInput}
-                            onChange={(e) => setEditPkgHighlightInput(e.target.value)}
-                            onPaste={(e) => {
-                              const pasted = e.clipboardData?.getData('text') || ''
-                              if (pasted.length > 30 || pasted.includes('\n') || pasted.includes('•') || (pasted.includes('.') && pasted.split('.').length > 2)) {
-                                e.preventDefault()
-                                const items = splitBulletedItems(pasted)
-                                if (items.length > 0) {
-                                  setEditPkgHighlights([...editPkgHighlights, ...items])
-                                  setEditPkgHighlightInput('')
-                                }
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                if (editPkgHighlightInput.trim()) {
-                                  const items = splitBulletedItems(editPkgHighlightInput)
-                                  setEditPkgHighlights([...editPkgHighlights, ...items])
-                                  setEditPkgHighlightInput('')
-                                }
-                              }
-                            }}
-                            placeholder="e.g. Visit ancient temples • Cable car ride"
-                            className="flex-1 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (editPkgHighlightInput.trim()) {
-                                const items = splitBulletedItems(editPkgHighlightInput)
-                                setEditPkgHighlights([...editPkgHighlights, ...items])
-                                setEditPkgHighlightInput('')
-                              }
-                            }}
-                            className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-                          >Add</button>
-                        </div>
-                        {editPkgHighlights.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {editPkgHighlights.map((item, i) => (
-                              <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-stone-100 border border-stone-200 rounded text-[10px] text-stone-700 font-medium">
-                                <SmartMarkdownInline>{item}</SmartMarkdownInline>
-                                <button type="button" onClick={() => setEditPkgHighlights(editPkgHighlights.filter((_, idx) => idx !== i))} className="text-stone-400 hover:text-rose-600 cursor-pointer">&times;</button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      {/* Highlights (Edit & Preview Parity) */}
+                      <EditableBulletList
+                        label="Trip Highlights (pasting multiple bullets splits automatically)"
+                        items={editPkgHighlights}
+                        onChange={setEditPkgHighlights}
+                        inputValue={editPkgHighlightInput}
+                        onInputChange={setEditPkgHighlightInput}
+                        placeholder="e.g. Visit ancient temples • Cable car ride"
+                        tone="amber"
+                        bulkLabel="Highlights"
+                      />
+
+                      {/* Google SERP Preview */}
+                      <GoogleSerpPreview
+                        siteName={settings?.agencyName || 'Kraft Your Trip'}
+                        title={editPkgName || 'Luxury Package'}
+                        description={editPkgDescription}
+                      />
                     </div>
                   )}
 
@@ -3299,124 +3370,66 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   {/* Step 4: Inclusions & Terms */}
                   {editFormTab === 'terms' && (
                     <div className="space-y-4">
-                      {/* Inclusions List */}
-                      <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Inclusions (detailed list, pasting bullets splits automatically)</label>
-                        <div className="flex gap-2 mb-2">
-                          <input
-                            type="text"
-                            value={editPkgInclusionInput}
-                            onChange={(e) => setEditPkgInclusionInput(e.target.value)}
-                            onPaste={(e) => {
-                              const pasted = e.clipboardData?.getData('text') || ''
-                              if (pasted.length > 30 || pasted.includes('\n') || pasted.includes('•') || (pasted.includes('.') && pasted.split('.').length > 2)) {
-                                e.preventDefault()
-                                const items = splitBulletedItems(pasted)
-                                if (items.length > 0) {
-                                  setEditPkgInclusionsList([...editPkgInclusionsList, ...items])
-                                  setEditPkgInclusionInput('')
-                                }
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                if (editPkgInclusionInput.trim()) {
-                                  const items = splitBulletedItems(editPkgInclusionInput)
-                                  setEditPkgInclusionsList([...editPkgInclusionsList, ...items])
-                                  setEditPkgInclusionInput('')
-                                }
-                              }
-                            }}
-                            placeholder="e.g. 5-star hotel accommodation • Breakfast included"
-                            className="flex-1 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (editPkgInclusionInput.trim()) {
-                                const items = splitBulletedItems(editPkgInclusionInput)
-                                setEditPkgInclusionsList([...editPkgInclusionsList, ...items])
-                                setEditPkgInclusionInput('')
-                              }
-                            }}
-                            className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-                          >Add</button>
-                        </div>
-                        {editPkgInclusionsList.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {editPkgInclusionsList.map((item, i) => (
-                              <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded text-[10px] text-emerald-700 font-medium">
-                                <SmartMarkdownInline>{item}</SmartMarkdownInline>
-                                <button type="button" onClick={() => setEditPkgInclusionsList(editPkgInclusionsList.filter((_, idx) => idx !== i))} className="text-emerald-400 hover:text-rose-600 cursor-pointer">&times;</button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        <BulkItemPasteDrawer
-                          label="Inclusions"
-                          onAddItems={(items) => setEditPkgInclusionsList([...editPkgInclusionsList, ...items])}
-                        />
-                      </div>
+                      <EditableBulletList
+                        label="Inclusions (detailed list, pasting bullets splits automatically)"
+                        items={editPkgInclusionsList}
+                        onChange={setEditPkgInclusionsList}
+                        inputValue={editPkgInclusionInput}
+                        onInputChange={setEditPkgInclusionInput}
+                        placeholder="e.g. 5-star hotel accommodation • Breakfast included"
+                        tone="emerald"
+                        bulkLabel="Inclusions"
+                      />
 
-                      {/* Exclusions */}
-                      <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Exclusions (pasting bullets splits automatically)</label>
-                        <div className="flex gap-2 mb-2">
-                          <input
-                            type="text"
-                            value={editPkgExclusionInput}
-                            onChange={(e) => setEditPkgExclusionInput(e.target.value)}
-                            onPaste={(e) => {
-                              const pasted = e.clipboardData?.getData('text') || ''
-                              if (pasted.length > 30 || pasted.includes('\n') || pasted.includes('•') || (pasted.includes('.') && pasted.split('.').length > 2)) {
-                                e.preventDefault()
-                                const items = splitBulletedItems(pasted)
-                                if (items.length > 0) {
-                                  setEditPkgExclusions([...editPkgExclusions, ...items])
-                                  setEditPkgExclusionInput('')
-                                }
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                if (editPkgExclusionInput.trim()) {
-                                  const items = splitBulletedItems(editPkgExclusionInput)
-                                  setEditPkgExclusions([...editPkgExclusions, ...items])
-                                  setEditPkgExclusionInput('')
-                                }
-                              }
-                            }}
-                            placeholder="e.g. International flights • Personal expenses"
-                            className="flex-1 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (editPkgExclusionInput.trim()) {
-                                const items = splitBulletedItems(editPkgExclusionInput)
-                                setEditPkgExclusions([...editPkgExclusions, ...items])
-                                setEditPkgExclusionInput('')
-                              }
-                            }}
-                            className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-                          >Add</button>
+                      <EditableBulletList
+                        label="Exclusions (pasting bullets splits automatically)"
+                        items={editPkgExclusions}
+                        onChange={setEditPkgExclusions}
+                        inputValue={editPkgExclusionInput}
+                        onInputChange={setEditPkgExclusionInput}
+                        placeholder="e.g. International flights • Personal expenses"
+                        tone="rose"
+                        bulkLabel="Exclusions"
+                      />
+
+                      {/* Special Notes / Important Information */}
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Special Notes / Important Information</label>
+                          <div className="flex items-center gap-1 text-[10px] font-bold">
+                            <button
+                              type="button"
+                              onClick={() => setEditPkgSpecialNotesTab('write')}
+                              className={`px-2 py-0.5 rounded transition-all cursor-pointer ${editPkgSpecialNotesTab === 'write' ? 'bg-amber-600 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}`}
+                            >
+                              Write
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditPkgSpecialNotesTab('preview')}
+                              className={`px-2 py-0.5 rounded transition-all cursor-pointer ${editPkgSpecialNotesTab === 'preview' ? 'bg-amber-600 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}`}
+                            >
+                              Preview
+                            </button>
+                          </div>
                         </div>
-                        {editPkgExclusions.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {editPkgExclusions.map((item, i) => (
-                              <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-200 rounded text-[10px] text-rose-700 font-medium">
-                                <SmartMarkdownInline>{item}</SmartMarkdownInline>
-                                <button type="button" onClick={() => setEditPkgExclusions(editPkgExclusions.filter((_, idx) => idx !== i))} className="text-rose-400 hover:text-rose-600 cursor-pointer">&times;</button>
-                              </span>
-                            ))}
+                        {editPkgSpecialNotesTab === 'write' ? (
+                          <textarea
+                            rows="3"
+                            value={editPkgSpecialNotes}
+                            onChange={(e) => setEditPkgSpecialNotes(e.target.value)}
+                            placeholder="e.g. Yellow fever vaccination is mandatory for travelers visiting Africa."
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y"
+                          />
+                        ) : (
+                          <div className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-lg text-xs text-stone-700 leading-relaxed min-h-[70px]">
+                            {editPkgSpecialNotes.trim() ? (
+                              <SmartMarkdown content={editPkgSpecialNotes} />
+                            ) : (
+                              <span className="text-stone-400 italic">No special notes entered yet.</span>
+                            )}
                           </div>
                         )}
-                        <BulkItemPasteDrawer
-                          label="Exclusions"
-                          onAddItems={(items) => setEditPkgExclusions([...editPkgExclusions, ...items])}
-                        />
                       </div>
 
                       {/* Terms & Conditions (Markdown Support) */}
@@ -3499,8 +3512,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     </button>
                     {editFormTab !== 'terms' ? (
                       <button
+                        key="edit-next-step-btn"
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.preventDefault()
                           if (editFormTab === 'basic') setEditFormTab('overview')
                           else if (editFormTab === 'overview') setEditFormTab('itinerary')
                           else if (editFormTab === 'itinerary') setEditFormTab('terms')
@@ -3511,6 +3526,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       </button>
                     ) : (
                       <button
+                        key="edit-submit-pkg-btn"
                         type="submit"
                         className="px-5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
                       >
