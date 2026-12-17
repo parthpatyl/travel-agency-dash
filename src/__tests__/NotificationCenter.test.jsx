@@ -165,4 +165,63 @@ describe('NotificationCenter', () => {
     expect(onDismiss).toHaveBeenCalledWith('a-1');
     expect(screen.getByText('Only 2 seats remaining on this departure.')).toBeInTheDocument();
   });
+
+  it('renders as a right sidebar drawer, expands full content on click, and redirects with auto-read', () => {
+    const onClose = vi.fn();
+    const onNavigate = vi.fn();
+    const onToggleRead = vi.fn();
+
+    render(
+      <NotificationCenter
+        notifications={[SAMPLE_NOTIFICATIONS[0], SAMPLE_NOTIFICATIONS[3]]}
+        isOpen={true}
+        onToggle={vi.fn()}
+        onClose={onClose}
+        onNavigate={onNavigate}
+        onToggleRead={onToggleRead}
+      />
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'Notification Center' });
+    expect(drawer).toHaveClass('fixed', 'inset-y-0', 'right-0');
+
+    // Click the first notification card to open full-content dropdown
+    const rows = drawer.querySelectorAll('[data-notif-row="true"]');
+    fireEvent.click(rows[0]);
+
+    expect(screen.getByText('Full Message')).toBeInTheDocument();
+    const goToBtn = screen.getByRole('button', { name: /Go to Booking BK-101/i });
+    fireEvent.click(goToBtn);
+
+    expect(onToggleRead).toHaveBeenCalledWith('n-1');
+    expect(onClose).toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledWith('booking:BK-101');
+
+    // Click the second notification (no explicit link_url) -> fallback destination
+    fireEvent.click(rows[1]);
+    const fallbackBtn = screen.getByRole('button', { name: /Go to Bookings & Payments/i });
+    fireEvent.click(fallbackBtn);
+    expect(onNavigate).toHaveBeenCalledWith('tab:bookings');
+  });
+
+  it('requires confirmation before archiving all notifications', () => {
+    const onClearAll = vi.fn();
+
+    render(
+      <NotificationCenter
+        notifications={SAMPLE_NOTIFICATIONS}
+        isOpen={true}
+        onToggle={vi.fn()}
+        onClose={vi.fn()}
+        onClearAll={onClearAll}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive all' }));
+    expect(onClearAll).not.toHaveBeenCalled();
+    expect(screen.getByText('Archive all?')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(onClearAll).toHaveBeenCalledTimes(1);
+  });
 });

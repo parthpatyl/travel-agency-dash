@@ -87,6 +87,58 @@ export function inferSeverity(notif) {
 }
 
 /**
+ * Resolves a navigation target (`link_url` or inferred tab link) and human-readable destination label.
+ */
+export function resolveNotificationTarget(notif, category) {
+  if (notif?.link_url) {
+    const [path] = notif.link_url.split('?');
+    const [kind, id] = path.split(':');
+    const labels = {
+      booking: id ? `Booking ${id}` : 'Bookings',
+      client: 'Client Profile',
+      package: 'Packages',
+      approval: 'Approvals',
+      enquiry: 'Enquiry Details',
+      tab: id ? `${id.charAt(0).toUpperCase()}${id.slice(1)}` : 'Workspace',
+    };
+    return {
+      link: notif.link_url,
+      label: labels[kind] || 'Open Record',
+    };
+  }
+
+  const text = (notif?.text || notif?.title || '').toLowerCase();
+  const cat = category || inferCategory(notif || {});
+
+  if (notif?.link_type === 'booking' || notif?.link_type === 'enquiry' || cat === 'booking') {
+    return { link: 'tab:bookings', label: 'Bookings' };
+  }
+  if (notif?.link_type === 'approval' || cat === 'approval') {
+    if (text.includes('staff') || text.includes('team') || text.includes('verification')) {
+      return { link: 'tab:team', label: 'Team Approvals' };
+    }
+    return { link: 'tab:approvals', label: 'Approvals' };
+  }
+  if (cat === 'payment' || text.includes('payment') || text.includes('invoice')) {
+    return { link: 'tab:bookings', label: 'Bookings & Payments' };
+  }
+  if (text.includes('departure') || text.includes('group')) {
+    return { link: 'tab:group-departures', label: 'Group Departures' };
+  }
+  if (text.includes('package') || text.includes('itinerary')) {
+    return { link: 'tab:packages', label: 'Packages' };
+  }
+  if (text.includes('client') || text.includes('passport') || text.includes('visa')) {
+    return { link: 'tab:clients', label: 'Clients' };
+  }
+  if (text.includes('settings') || text.includes('weather') || text.includes('backup')) {
+    return { link: 'tab:settings', label: 'Settings' };
+  }
+
+  return null;
+}
+
+/**
  * Groups consecutive or same-groupKey notifications to prevent alert fatigue.
  */
 export function groupNotifications(items) {
@@ -260,6 +312,8 @@ export default function NotificationCenter({
 }) {
   const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'critical'
   const [expandedGroups, setExpandedGroups] = useState({});
+  const [expandedItems, setExpandedItems] = useState({});
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
   const [prefs, setPrefs] = useState(loadNotificationPrefs);
   const [snoozedMap, setSnoozedMap] = useState(loadSnoozedMap);
@@ -269,13 +323,14 @@ export default function NotificationCenter({
     if (!isOpen) return;
     const handleKey = (e) => {
       if (e.key === 'Escape') {
-        if (showPrefs) setShowPrefs(false);
+        if (confirmClearAll) setConfirmClearAll(false);
+        else if (showPrefs) setShowPrefs(false);
         else onClose?.();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, showPrefs, onClose]);
+  }, [isOpen, showPrefs, confirmClearAll, onClose]);
 
   const activeNotifications = useMemo(() => {
     const now = Date.now();
@@ -323,6 +378,21 @@ export default function NotificationCenter({
     });
   };
 
+  const toggleItemExpanded = (key) => {
+    setExpandedItems((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleRedirect = (group, target) => {
+    if (!target?.link) return;
+    group.items.forEach((item) => {
+      if (item.unread) {
+        onToggleRead?.(item.id);
+      }
+    });
+    onClose?.();
+    onNavigate?.(target.link);
+  };
+
   const handleListKeyDown = (e) => {
     if (!listRef.current) return;
     const items = Array.from(listRef.current.querySelectorAll('[data-notif-row="true"]'));
@@ -362,11 +432,24 @@ export default function NotificationCenter({
       </button>
 
       {isOpen && (
-        <div
-          role="region"
-          aria-label="Notification Center"
-          className="fixed right-4 left-4 top-16 z-50 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[420px] rounded-none border border-stone-300 bg-white shadow-2xl"
-        >
+        <>
+          {/* Subtle Backdrop */}
+          <div
+            aria-hidden="true"
+            onClick={() => {
+              setConfirmClearAll(false);
+              onClose?.();
+            }}
+            className="fixed inset-0 z-40 bg-stone-950/40 backdrop-blur-[1px] transition-opacity"
+          />
+
+          {/* Right Sidebar Drawer */}
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Notification Center"
+            className="fixed inset-y-0 right-0 z-50 flex w-full sm:w-[440px] flex-col rounded-none border-l border-stone-300 bg-white shadow-2xl"
+          >
           {/* Header */}
           <div className="flex items-center justify-between border-b-2 border-amber-600 bg-stone-900 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
@@ -534,13 +617,37 @@ export default function NotificationCenter({
                     </button>
                   )}
                   {activeNotifications.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onClearAll}
-                      className="text-[10px] font-bold uppercase tracking-wider text-rose-600 hover:text-rose-500 cursor-pointer"
-                    >
-                      Archive all
-                    </button>
+                    confirmClearAll ? (
+                      <div className="flex items-center gap-1.5 border border-rose-200 bg-rose-50 px-2 py-0.5">
+                        <span className="text-[10px] font-bold text-rose-700">Archive all?</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmClearAll(false);
+                            onClearAll?.();
+                          }}
+                          className="text-[10px] font-bold uppercase tracking-wider text-rose-700 hover:underline cursor-pointer"
+                        >
+                          Yes
+                        </button>
+                        <span className="text-stone-300">/</span>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearAll(false)}
+                          className="text-[10px] font-semibold text-stone-600 hover:text-stone-900 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearAll(true)}
+                        className="text-[10px] font-bold uppercase tracking-wider text-rose-600 hover:text-rose-500 cursor-pointer"
+                      >
+                        Archive all
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -549,7 +656,7 @@ export default function NotificationCenter({
               <div
                 ref={listRef}
                 onKeyDown={handleListKeyDown}
-                className="max-h-96 divide-y divide-stone-100 overflow-y-auto"
+                className="flex-1 divide-y divide-stone-100 overflow-y-auto"
               >
                 {isLoading ? (
                   <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading notifications">
@@ -566,15 +673,25 @@ export default function NotificationCenter({
                 ) : groupedFeed.length > 0 ? (
                   groupedFeed.map((group) => {
                     const notif = group.primary;
-                    const isExpanded = Boolean(expandedGroups[group.key]);
+                    const isGroupExpanded = Boolean(expandedGroups[group.key]);
+                    const isDetailExpanded = Boolean(expandedItems[group.key]);
+                    const target = resolveNotificationTarget(notif, group.category);
 
                     return (
                       <div
                         key={group.key}
                         data-notif-row="true"
                         tabIndex={0}
-                        className={`p-3.5 transition-colors focus:bg-amber-50/40 focus:outline-none ${
-                          group.unreadCount > 0 ? 'bg-amber-50/30' : 'bg-white hover:bg-stone-50'
+                        aria-expanded={isDetailExpanded}
+                        onClick={() => toggleItemExpanded(group.key)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleItemExpanded(group.key);
+                          }
+                        }}
+                        className={`cursor-pointer p-3.5 transition-colors focus:bg-amber-50/40 focus:outline-none ${
+                          group.unreadCount > 0 ? 'bg-amber-50/30 hover:bg-amber-50/60' : 'bg-white hover:bg-stone-50'
                         }`}
                       >
                         <div className="flex items-start gap-3">
@@ -584,13 +701,27 @@ export default function NotificationCenter({
                               <p className={`text-xs leading-snug ${group.unreadCount > 0 ? 'font-bold text-stone-900' : 'font-medium text-stone-700'}`}>
                                 {group.headline}
                               </p>
-                              {group.unreadCount > 0 && (
-                                <span className="mt-1 h-2 w-2 shrink-0 bg-amber-600" aria-label="Unread" />
-                              )}
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {group.unreadCount > 0 && (
+                                  <span className="h-2 w-2 bg-amber-600" aria-label="Unread" />
+                                )}
+                                <svg
+                                  className={`h-3.5 w-3.5 text-stone-400 transition-transform ${isDetailExpanded ? 'rotate-180 text-stone-700' : ''}`}
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={2}
+                                >
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                              </div>
                             </div>
                             <p className="mt-0.5 truncate text-[11px] text-stone-500">{group.context}</p>
 
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                            <div
+                              className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <span className="text-stone-400">{notif.time || 'Just now'}</span>
                               <div className="flex items-center gap-2">
                                 {group.category === 'approval' && onOpenTeamApprovals && (
@@ -605,15 +736,6 @@ export default function NotificationCenter({
                                     Approve
                                   </button>
                                 )}
-                                {notif.link_url && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onNavigate?.(notif.link_url)}
-                                    className="font-bold text-amber-700 hover:underline cursor-pointer"
-                                  >
-                                    View &rarr;
-                                  </button>
-                                )}
                                 {group.isGrouped && (
                                   <button
                                     type="button"
@@ -622,7 +744,7 @@ export default function NotificationCenter({
                                     }
                                     className="font-semibold text-stone-600 hover:text-stone-900 cursor-pointer"
                                   >
-                                    {isExpanded ? 'Collapse' : `Show ${group.items.length}`}
+                                    {isGroupExpanded ? 'Collapse' : `Show ${group.items.length}`}
                                   </button>
                                 )}
                                 <button
@@ -650,14 +772,71 @@ export default function NotificationCenter({
                               </div>
                             </div>
 
-                            {group.isGrouped && isExpanded && (
-                              <ul className="mt-2.5 space-y-1 border-l-2 border-stone-200 pl-2.5">
-                                {group.items.map((sub) => (
-                                  <li key={sub.id} className="flex items-center justify-between gap-2 text-[11px] text-stone-600">
-                                    <span className="truncate">{sub.text}</span>
-                                    <span className="shrink-0 text-[10px] text-stone-400">{sub.time}</span>
-                                  </li>
-                                ))}
+                            {/* Full-content Dropdown Panel */}
+                            {isDetailExpanded && (
+                              <div
+                                className="mt-3 space-y-2.5 border border-stone-200 bg-stone-50 p-3 text-xs"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div>
+                                  <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                                    Full Message
+                                  </p>
+                                  <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-stone-800">
+                                    {notif.text || group.headline}
+                                  </p>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 border-t border-stone-200 pt-2 text-[11px]">
+                                  <div>
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Category</span>
+                                    <p className="font-semibold capitalize text-stone-700">{group.category}</p>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Priority</span>
+                                    <p className="font-semibold capitalize text-stone-700">{group.severity}</p>
+                                  </div>
+                                </div>
+
+                                {target && (
+                                  <div className="flex items-center justify-end border-t border-stone-200 pt-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRedirect(group, target)}
+                                      className="inline-flex items-center gap-1.5 rounded-none bg-stone-900 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-amber-700 transition-colors cursor-pointer"
+                                    >
+                                      Go to {target.label} &rarr;
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {group.isGrouped && isGroupExpanded && (
+                              <ul
+                                className="mt-2.5 space-y-1.5 border-l-2 border-stone-200 pl-2.5"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {group.items.map((sub) => {
+                                  const subTarget = resolveNotificationTarget(sub, group.category);
+                                  return (
+                                    <li key={sub.id} className="flex items-center justify-between gap-2 text-[11px] text-stone-600">
+                                      <span className="break-words">{sub.text}</span>
+                                      <div className="flex shrink-0 items-center gap-2">
+                                        {subTarget && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRedirect({ items: [sub] }, subTarget)}
+                                            className="font-bold text-amber-700 hover:underline cursor-pointer"
+                                          >
+                                            Open &rarr;
+                                          </button>
+                                        )}
+                                        <span className="text-[10px] text-stone-400">{sub.time}</span>
+                                      </div>
+                                    </li>
+                                  );
+                                })}
                               </ul>
                             )}
                           </div>
@@ -676,7 +855,8 @@ export default function NotificationCenter({
               </div>
             </>
           )}
-        </div>
+          </aside>
+        </>
       )}
     </div>
   );
