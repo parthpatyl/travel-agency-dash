@@ -575,7 +575,7 @@ export default function NavigationPage({ token, addNotification, user }) {
   // ── Tour Highlights Mutators ──
   const getHighlights = (item) => {
     if (!item) return []
-    if (Array.isArray(item.tourHighlights) && item.tourHighlights.length > 0) return item.tourHighlights
+    if (Array.isArray(item.tourHighlights)) return item.tourHighlights
     if (Array.isArray(item.columns?.[0]?.links) && item.columns[0].links.length > 0) {
       return item.columns[0].links.map((l, i) => ({
         id: `th-${i + 1}`,
@@ -602,22 +602,9 @@ export default function NavigationPage({ token, addNotification, user }) {
       ]
     }
     if (item.id === 'group_tours') {
-      return [
-        { id: 'th-1', title: 'Vietnam Group tour', region: 'Asia', destination: 'Vietnam', active: true },
-        { id: 'th-2', title: 'Aegean Blue Santorini & Mykonos Cruise — Sep 2026', region: 'Europe', destination: 'Greece', active: true },
-        { id: 'th-3', title: 'Swiss Alps Autumn Panorama — Oct 2026 Batch', region: 'Europe', destination: 'Switzerland', active: true },
-        { id: 'th-4', title: 'Kashmir Autumn Houseboat & Snow Valley — Oct 2026', region: 'India', destination: 'Kashmir', active: true },
-        { id: 'th-5', title: 'Great Migration Safari Expedition — Nov 2026', region: 'Africa', destination: 'Safari', active: true },
-        { id: 'th-6', title: 'Vietnam Heritage & Ha Long Bay Cruise — Nov 2026 Batch', region: 'Asia', destination: 'Vietnam', active: true },
-        { id: 'th-7', title: 'Bali Tropical Escape & Nusa Penida', region: 'Asia', destination: 'Bali', active: true },
-        { id: 'th-8', title: 'Serengeti & Masai Mara Wildlife Safari', region: 'Africa', destination: 'Masai Mara', active: true }
-      ]
+      return []
     }
-    return [
-      { id: 'th-1', title: 'Santorini Sunset Cruise', region: 'Europe', destination: 'Greece', active: true },
-      { id: 'th-2', title: 'Glacier Express Scenic Rail', region: 'Europe', destination: 'Switzerland', active: true },
-      { id: 'th-3', title: 'Pangong Lake Luxury Camp', region: 'India', destination: 'Ladakh', active: true }
-    ]
+    return []
   }
 
   const setTopItemHighlights = (newHighlights) => {
@@ -2283,18 +2270,24 @@ export default function NavigationPage({ token, addNotification, user }) {
                               {/* Tours List */}
                               <ul className="space-y-0.5 max-h-[320px] overflow-y-auto pr-1">
                                 {(() => {
-                                  const effectiveLinks = Array.isArray(item.tourHighlights) && item.tourHighlights.length > 0
-                                    ? item.tourHighlights
-                                        .filter(h => h.active !== false)
-                                        .map(h => ({
-                                          label: h.title,
-                                          page: item.page || (item.id === 'group_tours' ? 'destinations' : item.id),
-                                          region: h.region || 'All',
-                                          search: h.destination || h.title
-                                        }))
-                                    : (Array.isArray(item.columns?.[0]?.links) && item.columns[0].links.length > 0
-                                        ? item.columns[0].links
-                                        : (popularExpeditions.length > 0 ? popularExpeditions : []))
+                                  const effectiveLinks = item.id === 'group_tours'
+                                    ? popularExpeditions
+                                    : (Array.isArray(item.tourHighlights) && item.tourHighlights.length > 0
+                                        ? item.tourHighlights
+                                            .filter(h => h.active !== false)
+                                            .map(h => ({
+                                              label: h.title,
+                                              page: item.page || item.id,
+                                              region: h.region || 'All',
+                                              search: h.destination || h.title
+                                            }))
+                                        : (Array.isArray(item.columns?.[0]?.links) && item.columns[0].links.length > 0
+                                            ? item.columns[0].links
+                                            : []))
+
+                                  if (effectiveLinks.length === 0) {
+                                    return <li className="text-xs text-stone-400 italic py-2 px-2">No group tours scheduled yet.</li>
+                                  }
 
                                   return effectiveLinks.map((tour, idx) => (
                                     <li key={tour.label + idx}>
