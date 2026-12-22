@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { validateEmail, validateName } from '../utils/validation'
 import OptimizedImage from './OptimizedImage'
 import ConfirmDialog from './ConfirmDialog'
@@ -899,8 +900,8 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
         </div>
       </div>
 
-      {resetModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md animate-fade-in">
+      {resetModal && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md animate-fade-in" role="dialog" aria-modal="true">
           <div className="relative w-full max-w-sm bg-white border border-stone-200 rounded-xl shadow-2xl p-5 space-y-4">
             <div>
               <h3 className="font-semibold text-sm text-stone-900">Reset Password</h3>
@@ -965,7 +966,8 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmDialog

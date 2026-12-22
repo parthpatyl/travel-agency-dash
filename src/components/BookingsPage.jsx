@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateEmail, validatePhone, validateName, validatePrice, validateGuests } from '../utils/validation'
@@ -1652,7 +1653,7 @@ export default function BookingsPage({
       </div>
 
       {/* Add Booking Modal */}
-      {showAddForm && (
+      {showAddForm && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-booking-modal-title">
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
@@ -1938,12 +1939,13 @@ export default function BookingsPage({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Edit Booking Overlay Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 sm:p-6 overflow-y-auto">
+      {showEditModal && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
               <h3 className="text-base font-bold text-stone-900">Edit Client Reservation</h3>
@@ -2159,12 +2161,13 @@ export default function BookingsPage({
               </fieldset>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Reservation Confirmation Modal */}
-      {bookingToDelete && (
-        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+      {bookingToDelete && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-sm p-6 animate-in zoom-in duration-200 space-y-4">
             <div className="flex items-center gap-3 text-rose-600">
               <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center border border-rose-200">
@@ -2206,12 +2209,13 @@ export default function BookingsPage({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Cancellation Reason Modal Dialog */}
-      {cancellationModal.isOpen && (
-        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true">
+      {cancellationModal.isOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-md p-6 animate-in zoom-in duration-200 space-y-4">
             <div className="flex items-center gap-3 text-rose-600">
               <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center border border-rose-200">
@@ -2292,7 +2296,8 @@ export default function BookingsPage({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {slotAlert && (

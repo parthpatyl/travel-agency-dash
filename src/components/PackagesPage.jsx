@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import PackageBrochureModal from './PackageBrochureModal'
@@ -1769,7 +1770,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       </div>
 
       {/* Add Package Modal */}
-      {showAddPackageForm && (
+      {showAddPackageForm && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col h-[90vh] max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
@@ -2688,11 +2689,12 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Edit Package Modal */}
-      {showEditPackageForm && (
+      {showEditPackageForm && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col h-[90vh] max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
@@ -3583,12 +3585,13 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
               </fieldset>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation Modal */}
-      {packageToDelete && (
-        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+      {packageToDelete && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-sm p-6 animate-in zoom-in duration-200">
             <h3 className="text-base font-bold text-stone-900 mb-2">Delete Vacation Package?</h3>
             <p className="text-xs text-stone-500 mb-6 leading-relaxed">
@@ -3609,7 +3612,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {/* Package Brochure Print Modal */}
       <PackageBrochureModal

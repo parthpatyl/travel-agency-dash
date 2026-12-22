@@ -171,7 +171,7 @@ describe('Admin Dashboard Resiliency and Integrity Tests', () => {
       fireEvent.change(amountInput, { target: { value: '20000' } });
 
       const dateInputs = screen.getAllByDisplayValue('');
-      const dateInput = dateInputs.find(input => input.type === 'date');
+      const dateInput = dateInputs.find(input => input.type === 'date' && input.closest('[role="dialog"]')) || dateInputs.find(input => input.type === 'date');
       if (dateInput) {
         fireEvent.change(dateInput, { target: { value: '2026-07-20' } });
       }
@@ -228,7 +228,7 @@ describe('Admin Dashboard Resiliency and Integrity Tests', () => {
       fireEvent.change(screen.getByPlaceholderText(/e.g. Bali, Indonesia/i), { target: { value: 'Dubai' } });
       
       const dateInputs = screen.getAllByDisplayValue('');
-      const dateInput = dateInputs.find(input => input.type === 'date');
+      const dateInput = dateInputs.find(input => input.type === 'date' && input.closest('[role="dialog"]')) || dateInputs.find(input => input.type === 'date');
       if (dateInput) {
         fireEvent.change(dateInput, { target: { value: '2026-08-15' } });
       }

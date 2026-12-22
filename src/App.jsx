@@ -161,12 +161,31 @@ function App() {
   const globalSearchInputRef = useRef(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [selectedEnquiryIdForModal, setSelectedEnquiryIdForModal] = useState(initialRoute.enquiryId)
+  const [hasActiveModal, setHasActiveModal] = useState(false)
   const isPopstateRef = useRef(false)
+
+  // Track open modal dialogs across the document so header searchbar auto-hides while a modal is active
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
+    const syncActiveModal = () => {
+      setHasActiveModal(Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')))
+    }
+    syncActiveModal()
+    const observer = new MutationObserver(syncActiveModal)
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['role', 'aria-modal'],
+    })
+    return () => observer.disconnect()
+  }, [])
 
   // Global Keyboard Shortcuts (⌘K / Ctrl+K for search, Esc to clear search / close dropdowns)
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        if (hasActiveModal) return
         e.preventDefault()
         globalSearchInputRef.current?.focus()
       } else if (e.key === 'Escape') {
@@ -175,7 +194,7 @@ function App() {
     }
     window.addEventListener('keydown', handleGlobalKeyDown)
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
-  }, [searchQuery])
+  }, [searchQuery, hasActiveModal])
 
   // Wrap setActiveTab to push clean browser history entries and ping activity
   const setActiveTab = (tab) => {
@@ -1394,22 +1413,26 @@ function App() {
             </svg>
           </button>
 
-          {/* Search bar */}
-          <div className="relative flex-1 max-w-96">
-            <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <svg className="h-4.5 w-4.5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
-            <input
-              ref={globalSearchInputRef}
-              type="text"
-              placeholder="Search bookings, clients, packages... (⌘K)"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 pl-11 pr-4 text-xs text-stone-800 placeholder-stone-400 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all duration-300"
-            />
-          </div>
+          {/* Search bar (auto-hidden when any modal is active) */}
+          {!hasActiveModal ? (
+            <div className="relative flex-1 max-w-96">
+              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <svg className="h-4.5 w-4.5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </span>
+              <input
+                ref={globalSearchInputRef}
+                type="text"
+                placeholder="Search bookings, clients, packages... (⌘K)"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 pl-11 pr-4 text-xs text-stone-800 placeholder-stone-400 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all duration-300"
+              />
+            </div>
+          ) : (
+            <div className="flex-1" />
+          )}
 
           {/* Interactive User & Notification Controls */}
           <div className="flex items-center gap-5 relative">

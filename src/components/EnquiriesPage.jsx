@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import { validateEmail, validatePhone, validateName, sanitizeSpreadsheetRows } from '../utils/validation'
 import { generateWhatsAppUrl, getPackageUrl } from '../utils/commsPipeline'
@@ -375,7 +376,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
   return (
     <div className="space-y-6">
       {/* Create Enquiry Overlay Modal */}
-      {showAddForm && (
+      {showAddForm && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="enquiry-modal-title">
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
@@ -605,7 +606,8 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

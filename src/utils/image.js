@@ -86,6 +86,10 @@ export function buildVercelImageUrl(localPath, { width = 640, quality = 75 } = {
   return `/_vercel/image?url=${encodeURIComponent(localPath)}&w=${w}&q=${q}`
 }
 
+function isSkippedVercelPath(cleanPath) {
+  return cleanPath === '/logo.webp' || cleanPath === DEFAULT_FALLBACK_IMAGE || cleanPath === DEFAULT_AVATAR_IMAGE
+}
+
 export function getRawImgUrl(url, fallback = DEFAULT_FALLBACK_IMAGE) {
   if (!url || typeof url !== 'string' || url.trim() === '') {
     return fallback
@@ -107,7 +111,8 @@ export function getRawImgUrl(url, fallback = DEFAULT_FALLBACK_IMAGE) {
 }
 
 export function getImgUrl(url, fallback = DEFAULT_FALLBACK_IMAGE, options = {}) {
-  const target = !url || typeof url !== 'string' || url.trim() === '' ? fallback : url
+  const hasExplicitSrc = Boolean(url && typeof url === 'string' && url.trim() !== '')
+  const target = hasExplicitSrc ? url : fallback
   if (!target) return DEFAULT_FALLBACK_IMAGE
 
   if (target.startsWith('data:') || target.startsWith('blob:')) {
@@ -129,8 +134,8 @@ export function getImgUrl(url, fallback = DEFAULT_FALLBACK_IMAGE, options = {}) 
     return `${API_URL}${cleanPath}`
   }
 
-  const canUseVercel = options.vercelOptimize !== false && (options.forceVercel || shouldUseVercelImage())
-  if (canUseVercel && (cleanPath.startsWith('/assets/') || /^\/[^/]+\.webp$/i.test(cleanPath))) {
+  const canUseVercel = hasExplicitSrc && options.vercelOptimize !== false && (options.forceVercel || shouldUseVercelImage())
+  if (canUseVercel && !isSkippedVercelPath(cleanPath) && (cleanPath.startsWith('/assets/') || /^\/[^/]+\.webp$/i.test(cleanPath))) {
     return buildVercelImageUrl(cleanPath, options)
   }
 
@@ -155,6 +160,7 @@ export function getImgSrcSet(url, widths = [320, 640, 828, 1200], options = {}) 
     return undefined
   }
   if (/^\/assets\/\d{10,}-/.test(cleanPath)) return undefined
+  if (isSkippedVercelPath(cleanPath)) return undefined
 
   const canUseVercel = options.vercelOptimize !== false && (options.forceVercel || shouldUseVercelImage())
   if (canUseVercel && (cleanPath.startsWith('/assets/') || /^\/[^/]+\.webp$/i.test(cleanPath))) {

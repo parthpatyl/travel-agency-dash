@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateName, validateRating, validateInteger, validatePercentage } from '../utils/validation'
@@ -520,7 +521,7 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
       </div>
 
       {/* Add / Edit Modal */}
-      {showForm && (
+      {showForm && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="testimonial-modal-title">
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header */}
@@ -745,12 +746,13 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Slideshow Preview Modal */}
-      {previewSlides && (
-        <div className="fixed inset-0 bg-stone-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setPreviewSlides(null)}>
+      {previewSlides && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-stone-900/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4" role="dialog" aria-modal="true" onClick={() => setPreviewSlides(null)}>
           <div className="relative max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
             <button
               onClick={() => setPreviewSlides(null)}
@@ -794,12 +796,13 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
             </div>
             <p className="text-center text-white/60 text-xs mt-2">{previewIndex + 1} / {previewSlides.length}</p>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation */}
-      {deleteTarget && (
-        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+      {deleteTarget && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-sm p-6 animate-in zoom-in duration-200 space-y-4">
             <h3 className="text-base font-bold text-stone-900">Delete Story / Review?</h3>
             <p className="text-xs text-stone-500 leading-relaxed">Are you sure you want to delete the story from <strong className="text-stone-800">{deleteTarget.name}</strong>? This cannot be undone.</p>
@@ -808,7 +811,8 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
               <button onClick={confirmDelete} className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold shadow active:scale-95 transition-all cursor-pointer">Delete</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

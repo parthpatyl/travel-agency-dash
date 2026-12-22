@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { validateEmail, validateName } from '../utils/validation'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
@@ -228,9 +229,11 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
     }
   }
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 bg-stone-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-stone-900/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
       onClick={onClose}
     >
       <div
@@ -547,4 +550,6 @@ export default function AccountSettingsModal({ user, onClose, addNotification, o
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent
 }

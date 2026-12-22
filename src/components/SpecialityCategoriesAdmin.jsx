@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
 import OptimizedImage from './OptimizedImage'
 import ConfirmDialog from './ConfirmDialog'
@@ -341,7 +342,7 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
       )}
 
       {/* Modal */}
-      {isModalOpen && (
+      {isModalOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[100] bg-stone-900/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl my-auto border border-stone-200">
             <div className="flex items-center justify-between pb-4 border-b border-stone-100 mb-5">
@@ -503,7 +504,8 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmDialog

@@ -25,13 +25,18 @@ describe('Image Optimization & Lazy Loading (Admin Dashboard)', () => {
     expect(normalizeLegacyAssetPath('/logo.png')).toBe('/logo.webp')
   })
 
-  it('routes local static assets through Vercel Image Optimization when enabled', () => {
+  it('routes local static assets through Vercel Image Optimization when enabled, while skipping /logo.webp and fallback defaults', () => {
     const url = getImgUrl('/assets/unsplash-pkg-card.webp', DEFAULT_FALLBACK_IMAGE, {
       width: 500,
       quality: 75,
       forceVercel: true,
     })
     expect(url).toBe('/_vercel/image?url=%2Fassets%2Funsplash-pkg-card.webp&w=640&q=75')
+
+    expect(getImgUrl('/logo.webp', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe('/logo.webp')
+    expect(getImgUrl('', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe('/logo.webp')
+    expect(getImgUrl('/assets/default-avatar.webp', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe('/assets/default-avatar.webp')
+    expect(getImgSrcSet('/logo.webp', [320, 640], { forceVercel: true })).toBeUndefined()
   })
 
   it('renders OptimizedImage with lazy loading and async decoding by default and falls back on error', () => {
