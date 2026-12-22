@@ -196,7 +196,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
 
         if (created.inviteUrl) {
           setFallbackInviteLink({ name: created.name, email: created.email, url: created.inviteUrl, error: created.emailError || '' })
-          addNotification?.(`Account created for ${created.name}. Email unavailable — copy the invite link shown.`, 'warning')
+          addNotification?.(`Account created for ${created.name}. Email unavailable, so copy the invite link shown.`, 'warning')
         } else if (payload.mode === 'invite') {
           addNotification?.(`Invitation sent to ${created.email}`, 'success')
         } else {
@@ -221,7 +221,7 @@ export default function TeamPage({ addNotification, token, user: currentUser }) 
       if (res.ok) {
         if (data.inviteUrl) {
           setFallbackInviteLink({ name: user.name, email: user.email, url: data.inviteUrl, error: data.emailError || '' })
-          addNotification?.('Email delivery unavailable — copy the invite link shown.', 'warning')
+          addNotification?.('Email delivery unavailable, so copy the invite link shown.', 'warning')
         } else {
           addNotification?.(`Invitation resent to ${user.email}`, 'success')
         }

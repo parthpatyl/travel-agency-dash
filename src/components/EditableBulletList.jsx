@@ -43,7 +43,7 @@ function BulkItemPasteDrawer({ onAddItems, label = 'items' }) {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-bold text-stone-700">
-                  ✨ Detected {previewItems.length} {previewItems.length === 1 ? 'item' : 'items'}:
+                  Detected {previewItems.length} {previewItems.length === 1 ? 'item' : 'items'}:
                 </span>
                 <button
                   type="button"

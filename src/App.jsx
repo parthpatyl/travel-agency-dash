@@ -66,6 +66,35 @@ const initialBookings = []
 
 const initialTestimonials = []
 
+export const SENSITIVE_CACHE_KEYS = [
+  'kraft_cached_clients',
+  'kraft_cached_packages',
+  'kraft_cached_bookings',
+  'kraft_cached_settings',
+  'kraft_cached_testimonials',
+  'kraft_cached_corporate_packages',
+  'kraft_cached_group_departures',
+  'kraft_cached_api_url',
+  'kraft_preview_enquiries',
+  'kraft_custom_regions',
+]
+
+export function clearSensitiveDataCaches() {
+  for (const key of SENSITIVE_CACHE_KEYS) {
+    localStorage.removeItem(key)
+  }
+}
+
+export function clearSensitiveSessionStorage({ keepQueue = false } = {}) {
+  localStorage.removeItem('kraft_token')
+  localStorage.removeItem('kraft_refresh_token')
+  localStorage.removeItem('kraft_user')
+  clearSensitiveDataCaches()
+  if (!keepQueue) {
+    clearQueue()
+  }
+}
+
 const VALID_TABS = ['dashboard', 'enquiries', 'bookings', 'corporateLeads', 'clients', 'packages', 'reports', 'testimonials', 'settings', 'navigation', 'team', 'approvals', 'corporatePackages', 'groupDepartures']
 
 export const TAB_PATH_MAP = {
@@ -394,9 +423,7 @@ function App() {
           }
           if (res.status === 403) {
             const errData = await res.json().catch(() => ({}))
-            localStorage.removeItem('kraft_token')
-            localStorage.removeItem('kraft_refresh_token')
-            localStorage.removeItem('kraft_user')
+            clearSensitiveSessionStorage()
             if (errData.error) setAuthNotice(errData.error)
             setAuthLoading(false)
             return
@@ -406,9 +433,7 @@ function App() {
         // Access token missing or 401 -> try rotating refresh token
         const refreshed = await refreshAuthSession()
         if (!refreshed.ok && (refreshed.status === 401 || refreshed.status === 403)) {
-          localStorage.removeItem('kraft_token')
-          localStorage.removeItem('kraft_refresh_token')
-          localStorage.removeItem('kraft_user')
+          clearSensitiveSessionStorage()
           if (refreshed.error) setAuthNotice(refreshed.error)
         }
       } catch {
@@ -429,9 +454,16 @@ function App() {
       if (!result.ok && (result.status === 401 || result.status === 403)) {
         setUser(null)
         setToken(null)
-        localStorage.removeItem('kraft_token')
-        localStorage.removeItem('kraft_refresh_token')
-        localStorage.removeItem('kraft_user')
+        setNotificationsList([])
+        clearSensitiveSessionStorage()
+        setQueueItems([])
+        rawSetClients(initialClients)
+        rawSetPackages(initialPackages)
+        rawSetSettings(initialSettings)
+        rawSetBookings(initialBookings)
+        rawSetTestimonials(initialTestimonials)
+        rawSetCorporatePackages([])
+        rawSetGroupDepartures([])
         setAuthNotice(result.error || 'Your session ended. Please sign in again.')
       }
     }
@@ -499,6 +531,16 @@ function App() {
   }, [])
 
   const handleLogin = (userData, token, sessionMeta = {}) => {
+    try {
+      const prevUser = JSON.parse(localStorage.getItem('kraft_user') || 'null')
+      if (prevUser && prevUser.email && userData?.email && prevUser.email !== userData.email) {
+        clearSensitiveDataCaches()
+        clearQueue()
+        setQueueItems([])
+      }
+    } catch {
+      clearSensitiveDataCaches()
+    }
     setAuthNotice('')
     setUser(userData)
     setToken(token)
@@ -521,27 +563,25 @@ function App() {
     setUser(null)
     setToken(null)
     setNotificationsList([])
-    localStorage.removeItem('kraft_token')
-    localStorage.removeItem('kraft_refresh_token')
-    localStorage.removeItem('kraft_user')
-    clearQueue()
+    clearSensitiveSessionStorage()
     setQueueItems([])
+    rawSetClients(initialClients)
+    rawSetPackages(initialPackages)
+    rawSetSettings(initialSettings)
+    rawSetBookings(initialBookings)
+    rawSetTestimonials(initialTestimonials)
+    rawSetCorporatePackages([])
+    rawSetGroupDepartures([])
   }
 
-  // Load from cache instantly (only if cache matches current API_URL), then check health and sync
+  // Load from cache instantly (only if authenticated AND cache matches current API_URL), then check health and sync
   useEffect(() => {
     // 1. Initial Cache Fallback Loading — intentional synchronous setState for instant hydration
     /* eslint-disable react-hooks/set-state-in-effect */
+    const hasSavedAuth = Boolean(localStorage.getItem('kraft_token') || localStorage.getItem('kraft_refresh_token'))
     const cachedApiUrl = localStorage.getItem('kraft_cached_api_url')
-    if (cachedApiUrl && cachedApiUrl !== API_URL) {
-      localStorage.removeItem('kraft_cached_clients')
-      localStorage.removeItem('kraft_cached_packages')
-      localStorage.removeItem('kraft_cached_bookings')
-      localStorage.removeItem('kraft_cached_settings')
-      localStorage.removeItem('kraft_cached_testimonials')
-      localStorage.removeItem('kraft_cached_corporate_packages')
-      localStorage.removeItem('kraft_cached_group_departures')
-      localStorage.removeItem('kraft_cached_api_url')
+    if (!hasSavedAuth || (cachedApiUrl && cachedApiUrl !== API_URL)) {
+      clearSensitiveDataCaches()
     } else if (cachedApiUrl === API_URL) {
       const cachedClients = localStorage.getItem('kraft_cached_clients')
       if (cachedClients) rawSetClients(JSON.parse(cachedClients))

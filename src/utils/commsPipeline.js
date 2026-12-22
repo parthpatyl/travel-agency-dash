@@ -67,14 +67,30 @@ export function getCleanPhoneForWhatsApp(phone) {
  * 4. Matches destination against canonical KNOWN_DESTINATION_MAP (e.g. 'Kashmir Valley...' -> 'PKG-KASHMIR-01').
  * 5. Fallback: links to customer catalog (/#destinations) so there are NEVER broken links.
  */
+export function safeExternalHttpUrl(url, fallback = '') {
+  if (!url || typeof url !== 'string') return fallback
+  const trimmed = url.trim()
+  if (!trimmed) return fallback
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href
+    }
+    return fallback
+  } catch {
+    return fallback
+  }
+}
+
 export function getPackageUrl(enquiry, packages = []) {
-  if (!enquiry) return `${getCustomerSiteBaseUrl()}/#destinations`
+  const baseUrl = safeExternalHttpUrl(getCustomerSiteBaseUrl(), 'https://kraftyourtrip.com')
+  const fallbackUrl = `${baseUrl}/#destinations`
+  if (!enquiry) return fallbackUrl
 
-  const baseUrl = getCustomerSiteBaseUrl()
-
-  // 1. Explicit valid packageUrl
+  // 1. Explicit valid packageUrl (restricted to http/https)
   if (enquiry.packageUrl && typeof enquiry.packageUrl === 'string' && enquiry.packageUrl.includes('/package/')) {
-    return enquiry.packageUrl
+    const safeUrl = safeExternalHttpUrl(enquiry.packageUrl)
+    if (safeUrl) return safeUrl
   }
 
   // 2. Exact packageId / package_id match
@@ -203,9 +219,11 @@ export function generateGmailWebComposeUrl(enquiry, packages = [], includeBody =
  */
 export function generateEmailReplyUrl(enquiry, packages = []) {
   if (!enquiry || !enquiry.email) return ''
+  const cleanEmail = String(enquiry.email).replace(/[\r\n?#]/g, '').trim()
+  if (!cleanEmail) return ''
   const subject = generateEmailSubject(enquiry)
   const body = generateEmailPlainText(enquiry, packages)
-  return `mailto:${enquiry.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return `mailto:${encodeURIComponent(cleanEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
 
 /**
@@ -229,8 +247,9 @@ export function generateConciergeEmailHtml(enquiry, packages = []) {
   const name = escapeHtml(enquiry.name || 'Distinguished Traveler')
   const dest = escapeHtml(enquiry.destination || 'Bespoke Luxury Tour')
   const guests = escapeHtml(enquiry.guests ? `${enquiry.guests} traveler(s)` : 'Your Party')
-  const dateStr = formatDateDisplay(enquiry.travelDate)
-  const pkgUrl = getPackageUrl(enquiry, packages)
+  const dateStr = escapeHtml(formatDateDisplay(enquiry.travelDate))
+  const safePkgUrl = safeExternalHttpUrl(getPackageUrl(enquiry, packages), 'https://kraftyourtrip.com/#destinations')
+  const pkgUrl = escapeHtml(safePkgUrl)
   const notes = enquiry.notes ? escapeHtml(enquiry.notes.trim()) : null
 
   return `<!DOCTYPE html>

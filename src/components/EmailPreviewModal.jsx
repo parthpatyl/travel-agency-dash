@@ -127,6 +127,7 @@ export default function EmailPreviewModal({
           <div className="w-full max-w-[580px] bg-white rounded-xl shadow border border-stone-300/70 overflow-hidden">
             <iframe
               title="Email Template Rendered Preview"
+              sandbox=""
               srcDoc={htmlContent}
               className="w-full min-h-[560px] border-0"
             />

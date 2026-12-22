@@ -297,22 +297,22 @@ export default function SettingsPage({
   const aboutSection = settings.aboutSection ?? {
     banner: {
       badge: 'Our Story',
-      title: 'Curating bespoke travel',
-      description: "Founded on the belief that travel should be art, KRAFT YOUR TRIP transforms ordinary vacations into masterfully tailored luxury itineraries.",
+      title: 'Custom travel planning',
+      description: 'KRAFT YOUR TRIP plans custom international and domestic holidays with vetted hotels, private guides, and dedicated operations support.',
       bgImage: ''
     },
     philosophy: {
       badge: 'Our Philosophy',
-      heading: 'Bespoke travel, curated down to the finest detail.',
-      p1: "We understand that the true luxury of travel isn't just the 5-star accommodations or private transport — it's the luxury of peace of mind, of deep local experiences, and of memories created without friction.",
-      p2: "Whether it is exploring Kyoto's historic shrines in traditional dress, trekking the alpine trails facing the Matterhorn, or floating in a private overwater bungalow in the Maldives, our specialists spend months designing, testing, and perfecting each detail to guarantee a perfect trip.",
+      heading: 'Custom trips planned down to the last detail.',
+      p1: 'Good travel comes down to reliable logistics from airport pickup to departure and local access at each stop.',
+      p2: "Whether it is visiting Kyoto's historic shrines, hiking alpine trails below the Matterhorn, or staying in an overwater villa in the Maldives, our specialists plan, vet, and test every route before you travel.",
       image: ''
     },
     values: [
-      { title: 'Bespoke Curation', desc: 'No two journeys are the same. Our luxury travel designers create custom-tailored itineraries to meet your exact desires.', icon: 'Sparkles' },
-      { title: 'Expert Local Guides', desc: 'Gain exclusive access and deep cultural connection through our network of elite professional guides and historians.', icon: 'Compass' },
-      { title: 'Seamless Coordination', desc: 'From VIP fast-track airport customs to private jet and helicopter charters, we coordinate every detail flawlessly.', icon: 'Sliders' },
-      { title: '24/7 Concierge Support', desc: 'Travel with absolute confidence. Our operations team and local field agents are on call around the clock to support you.', icon: 'PhoneCall' }
+      { title: 'Bespoke Curation', desc: 'Each itinerary is built around your dates, pace, and hotels rather than a fixed template.', icon: 'Sparkles' },
+      { title: 'Expert Local Guides', desc: 'Work with vetted local guides and historians who arrange private entry and regional context.', icon: 'Compass' },
+      { title: 'Direct Coordination', desc: 'Our team books fast-track airport customs, private jets, helicopter charters, and ground transfers directly.', icon: 'Sliders' },
+      { title: '24/7 Concierge Support', desc: 'Our operations desk and local field agents remain on call 24 hours a day throughout your trip.', icon: 'PhoneCall' }
     ]
   }
 
@@ -1082,8 +1082,8 @@ export default function SettingsPage({
                 { key: 'hero', label: 'Hero Banner', desc: 'Main headline, search, counters' },
                 { key: 'categories', label: 'Explore Destinations', desc: 'Destination countries strip' },
                 { key: 'featured', label: 'Featured Packages', desc: '2 full rows (8 packages)' },
-                { key: 'groupTours', label: 'Upcoming Group Tours', desc: 'Group departures showcase' },
-                { key: 'testimonials', label: 'Customer Reviews Wall', desc: 'Affect UI testimonial wall' },
+                { key: 'groupTours', label: 'Upcoming Group Tours', desc: 'Upcoming group departures strip' },
+                { key: 'testimonials', label: 'Customer Reviews Wall', desc: 'Customer testimonials section' },
                 { key: 'speciality', label: 'Speciality Categories', desc: 'Honeymoon, wildlife, luxury' },
                 { key: 'cta', label: 'Call to Action Banner', desc: 'Bottom lead conversion bar' },
                 { key: 'giftcards', label: 'Gift Cards', desc: 'Voucher & gift cards module' }
@@ -1213,7 +1213,7 @@ export default function SettingsPage({
                   </div>
                 ) : (
                   <div className="p-6 border-2 border-dashed border-stone-200 rounded-xl text-center bg-stone-50/50">
-                    <p className="text-xs text-stone-500 mb-2">No custom hero images uploaded yet. The default landscape will be displayed.</p>
+                    <p className="text-xs text-stone-500 mb-2">No custom hero images uploaded yet. The default hero photo displays instead.</p>
                     <label className="inline-flex items-center px-3.5 py-1.5 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors">
                       <svg className="w-3.5 h-3.5 mr-1.5 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
@@ -1409,7 +1409,7 @@ export default function SettingsPage({
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-stone-900 tracking-tight">Special Promotional Offers</h3>
-                <p className="text-xs text-stone-500">Banner cards highlighting active discounts or featured destinations with redirect links.</p>
+                <p className="text-xs text-stone-500">Banner cards for active discounts and featured destinations with redirect links.</p>
               </div>
               <button
                 type="button"

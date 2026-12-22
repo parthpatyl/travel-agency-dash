@@ -139,22 +139,34 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
     }
   }
 
+  const buildAuthHeaders = (includeJson = true) => {
+    const authToken = token || (typeof localStorage !== 'undefined' ? localStorage.getItem('kraft_token') : null)
+    const headers = {}
+    if (includeJson) headers['Content-Type'] = 'application/json'
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`
+    return headers
+  }
+
   const handleToggleActive = (cat) => {
     const updatedStatus = !cat.isActive
     fetch(`${API_URL}/api/speciality-categories/${cat.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders(true),
       body: JSON.stringify({ ...cat, isActive: updatedStatus })
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Failed to update status')
+        return data
+      })
       .then(() => {
         fetchData()
         if (addNotification) {
           addNotification(`Category "${cat.name}" ${updatedStatus ? 'activated' : 'hidden'}`, 'info')
         }
       })
-      .catch(() => {
-        if (addNotification) addNotification('Failed to update status', 'error')
+      .catch((err) => {
+        if (addNotification) addNotification(err.message || 'Failed to update status', 'error')
       })
   }
 
@@ -167,15 +179,20 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
     const id = confirmDeleteId
     setConfirmDeleteId(null)
     fetch(`${API_URL}/api/speciality-categories/${id}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: buildAuthHeaders(false)
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Failed to delete category')
+        return data
+      })
       .then(() => {
         fetchData()
         if (addNotification) addNotification('Category deleted successfully', 'success')
       })
-      .catch(() => {
-        if (addNotification) addNotification('Failed to delete category', 'error')
+      .catch((err) => {
+        if (addNotification) addNotification(err.message || 'Failed to delete category', 'error')
       })
   }
 
@@ -190,10 +207,14 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
 
     fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders(true),
       body: JSON.stringify(form)
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Failed to save category')
+        return data
+      })
       .then(() => {
         fetchData()
         setIsModalOpen(false)
@@ -201,8 +222,8 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
           addNotification(`Category "${form.name}" saved successfully`, 'success')
         }
       })
-      .catch(() => {
-        if (addNotification) addNotification('Failed to save category', 'error')
+      .catch((err) => {
+        if (addNotification) addNotification(err.message || 'Failed to save category', 'error')
       })
   }
 
@@ -211,7 +232,6 @@ export default function SpecialityCategoriesAdmin({ addNotification, token }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200/60">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-amber-600 font-bold text-sm">✨</span>
             <h3 className="text-sm font-bold text-stone-900 tracking-tight">Speciality Categories Management</h3>
           </div>
           <p className="text-[11px] text-stone-400 mt-0.5">

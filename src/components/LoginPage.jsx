@@ -32,12 +32,20 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
   const [inviteToken, setInviteToken] = useState(() => readInitialTokenParam('invite_token'))
   const [resetToken, setResetToken] = useState(() => readInitialTokenParam('reset_token'))
   const [verifyEmailToken, setVerifyEmailToken] = useState(() => readInitialTokenParam('verify_email_token'))
+  const [emailChangeToken] = useState(() => readInitialTokenParam('email_change_token'))
   const [view, setView] = useState(() => {
     if (readInitialTokenParam('invite_token')) return 'invite'
     if (readInitialTokenParam('reset_token')) return 'reset'
     if (readInitialTokenParam('verify_email_token')) return 'verify-email'
     return 'signin'
   })
+
+  // Strip sensitive auth query tokens from the address bar and history immediately after capturing them in state
+  useEffect(() => {
+    if (inviteToken || resetToken || verifyEmailToken || emailChangeToken) {
+      clearAuthQueryParams()
+    }
+  }, [inviteToken, resetToken, verifyEmailToken, emailChangeToken])
 
   // Portal tab: 'employee' | 'admin'
   const [portalMode, setPortalMode] = useState('employee')
@@ -172,7 +180,6 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
 
   // Confirm email change token on mount if present (?email_change_token=...)
   useEffect(() => {
-    const emailChangeToken = readInitialTokenParam('email_change_token')
     if (!emailChangeToken) return
     let active = true
     fetch(`${API_URL}/api/auth/confirm-email-change`, {
@@ -198,7 +205,7 @@ export default function LoginPage({ onLogin, initialNotice = '' }) {
         }
       })
     return () => { active = false }
-  }, [])
+  }, [emailChangeToken])
 
   const completeAuthSuccess = useCallback((data) => {
     clearAuthQueryParams()

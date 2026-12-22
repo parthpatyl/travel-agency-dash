@@ -1566,7 +1566,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               className="px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                               title="Auto-format inline bullets (•) and labels"
                             >
-                              ✨ Clean Formatting
+                              Clean Formatting
                             </button>
                           )}
                         </div>
@@ -1659,8 +1659,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   {/* Highlights List */}
                   {selectedPackage.highlights && selectedPackage.highlights.length > 0 && (
                     <div className="p-3 bg-amber-50/50 rounded-xl border border-amber-200/60">
-                      <h4 className="text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1">
-                        <span className="text-amber-500">✨</span> Experience Highlights
+                      <h4 className="text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-2">
+                        Experience Highlights
                       </h4>
                       <ul className="space-y-1.5">
                         {flattenBulletedItems(selectedPackage.highlights).map((hl, idx) => (
@@ -2253,7 +2253,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             className="px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                             title="Auto-format inline bullets (•) and labels"
                           >
-                            ✨ Clean Formatting
+                            Clean Formatting
                           </button>
                         )}
                       </div>
@@ -2368,7 +2368,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                       onClick={() => setPkgFormDayDesc(formatTravelMarkdown(pkgFormDayDesc))}
                                       className="px-2 py-0.5 text-[9px] font-bold rounded bg-white text-amber-700 border border-amber-300 hover:bg-amber-100 transition-all cursor-pointer shadow-2xs"
                                     >
-                                      ✨ Clean Formatting
+                                      Clean Formatting
                                     </button>
                                   )}
                                 </div>
@@ -2485,7 +2485,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                 className="px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                                 title="Auto-format inline bullets (•) and labels"
                               >
-                                ✨ Clean Formatting
+                                Clean Formatting
                               </button>
                             )}
                           </div>
@@ -2595,7 +2595,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               className="mr-1 px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                               title="Auto-format inline bullets (•) and headers"
                             >
-                              ✨ Clean Formatting
+                              Clean Formatting
                             </button>
                           )}
                           <button
@@ -3147,7 +3147,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               className="px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                               title="Auto-format inline bullets (•) and labels"
                             >
-                              ✨ Clean Formatting
+                              Clean Formatting
                             </button>
                           )}
                         </div>
@@ -3262,7 +3262,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                         onClick={() => setEditPkgFormDayDesc(formatTravelMarkdown(editPkgFormDayDesc))}
                                         className="px-2 py-0.5 text-[9px] font-bold rounded bg-white text-amber-700 border border-amber-300 hover:bg-amber-100 transition-all cursor-pointer shadow-2xs"
                                       >
-                                        ✨ Clean Formatting
+                                        Clean Formatting
                                       </button>
                                     )}
                                   </div>
@@ -3379,7 +3379,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                   className="px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                                   title="Auto-format inline bullets (•) and labels"
                                 >
-                                  ✨ Clean Formatting
+                                  Clean Formatting
                                 </button>
                               )}
                             </div>
@@ -3489,7 +3489,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                 className="mr-1 px-2 py-0.5 text-[9px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer"
                                 title="Auto-format inline bullets (•) and headers"
                               >
-                                ✨ Clean Formatting
+                                Clean Formatting
                               </button>
                             )}
                             <button

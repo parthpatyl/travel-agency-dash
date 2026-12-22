@@ -145,3 +145,24 @@ export function validateRating(value) {
 export function validateInteger(value, options = {}) {
   return validateNumber(value, { ...options, integerOnly: true })
 }
+
+const FORMULA_PREFIX_RE = /^[\t\r ]*[=+\-@]|^[\t\r]/
+const SAFE_SPACED_PHONE_RE = /^\+\d{1,4}\s\d{5,15}$/
+
+export function sanitizeSpreadsheetCell(value) {
+  if (typeof value !== 'string') return value
+  if (SAFE_SPACED_PHONE_RE.test(value)) return value
+  return FORMULA_PREFIX_RE.test(value) ? `'${value}` : value
+}
+
+export function sanitizeSpreadsheetRows(rows = []) {
+  if (!Array.isArray(rows)) return []
+  return rows.map((row) => {
+    if (!row || typeof row !== 'object') return row
+    const clean = {}
+    for (const [k, v] of Object.entries(row)) {
+      clean[k] = sanitizeSpreadsheetCell(v)
+    }
+    return clean
+  })
+}

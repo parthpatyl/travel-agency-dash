@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { validateEmail, validatePhone, validateName } from '../utils/validation'
+import { validateEmail, validatePhone, validateName, sanitizeSpreadsheetRows } from '../utils/validation'
 import { generateWhatsAppUrl, getPackageUrl } from '../utils/commsPipeline'
 import EmailPreviewModal from './EmailPreviewModal'
 
@@ -345,7 +345,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       'Notes': e.notes || '',
       'Submitted At': e.submittedAt || ''
     }))
-    const worksheet = XLSX.utils.json_to_sheet(exportData)
+    const worksheet = XLSX.utils.json_to_sheet(sanitizeSpreadsheetRows(exportData))
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Enquiries')
     XLSX.writeFile(workbook, 'kraft_enquiries_report.xlsx')

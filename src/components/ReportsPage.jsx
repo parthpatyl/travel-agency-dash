@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import * as XLSX from 'xlsx'
+import { sanitizeSpreadsheetRows } from '../utils/validation'
 
 const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
 
@@ -218,7 +219,7 @@ export default function ReportsPage({
       { Metric: 'Estimated Net Agency Profit (INR)', Value: Math.round(netProfit) },
       { Metric: 'Estimated Net Agency Profit (USD)', Value: formatUSD(toUSD(netProfit)) }
     ]
-    const wsKpi = XLSX.utils.json_to_sheet(kpiData)
+    const wsKpi = XLSX.utils.json_to_sheet(sanitizeSpreadsheetRows(kpiData))
     XLSX.utils.book_append_sheet(workbook, wsKpi, 'Executive Summary')
 
     // Sheet 2: Lost Queries Breakdown
@@ -230,9 +231,11 @@ export default function ReportsPage({
       'Lost Revenue (USD)': formatUSD(toUSD(item.lostRevenue))
     }))
     const wsLost = XLSX.utils.json_to_sheet(
-      lostData.length > 0
-        ? lostData
-        : [{ 'Cancellation Reason': 'No cancellations in period', 'Lost Lead Count': 0, 'Share of Lost Leads (%)': '0%', 'Lost Revenue (INR)': 0, 'Lost Revenue (USD)': '$0' }]
+      sanitizeSpreadsheetRows(
+        lostData.length > 0
+          ? lostData
+          : [{ 'Cancellation Reason': 'No cancellations in period', 'Lost Lead Count': 0, 'Share of Lost Leads (%)': '0%', 'Lost Revenue (INR)': 0, 'Lost Revenue (USD)': '$0' }]
+      )
     )
     XLSX.utils.book_append_sheet(workbook, wsLost, 'Lost Queries Breakdown')
 
@@ -247,9 +250,11 @@ export default function ReportsPage({
       'Revenue Generated (USD)': formatUSD(toUSD(ch.revenue))
     }))
     const wsChannel = XLSX.utils.json_to_sheet(
-      channelData.length > 0
-        ? channelData
-        : [{ 'Acquisition Channel': 'None', 'Total Queries / Leads': 0, 'Confirmed Bookings': 0, 'Lost Queries': 0, 'Conversion Rate (%)': '0%', 'Revenue Generated (INR)': 0, 'Revenue Generated (USD)': '$0' }]
+      sanitizeSpreadsheetRows(
+        channelData.length > 0
+          ? channelData
+          : [{ 'Acquisition Channel': 'None', 'Total Queries / Leads': 0, 'Confirmed Bookings': 0, 'Lost Queries': 0, 'Conversion Rate (%)': '0%', 'Revenue Generated (INR)': 0, 'Revenue Generated (USD)': '$0' }]
+      )
     )
     XLSX.utils.book_append_sheet(workbook, wsChannel, 'Acquisition Channels')
 
@@ -267,9 +272,11 @@ export default function ReportsPage({
       'Consultant / Agent': b.agent || 'Unassigned'
     }))
     const wsBookings = XLSX.utils.json_to_sheet(
-      bookingDetailData.length > 0
-        ? bookingDetailData
-        : [{ 'Booking ID': 'None', 'Client Name': '—', 'Package': '—', 'Amount (INR)': 0, 'Departure Date': '—', 'Status': '—', 'Cancellation Reason': '—', 'Lead Source': '—' }]
+      sanitizeSpreadsheetRows(
+        bookingDetailData.length > 0
+          ? bookingDetailData
+          : [{ 'Booking ID': 'None', 'Client Name': '—', 'Package': '—', 'Amount (INR)': 0, 'Departure Date': '—', 'Status': '—', 'Cancellation Reason': '—', 'Lead Source': '—' }]
+      )
     )
     XLSX.utils.book_append_sheet(workbook, wsBookings, 'Bookings Detail')
 
@@ -288,9 +295,11 @@ export default function ReportsPage({
       'Submitted At': e.submittedAt || ''
     }))
     const wsEnquiries = XLSX.utils.json_to_sheet(
-      enquiryDetailData.length > 0
-        ? enquiryDetailData
-        : [{ 'Enquiry ID': 'None', 'Customer Name': '—', 'Email': '—', 'Destination': '—', 'Status': '—', 'Lead Source': '—' }]
+      sanitizeSpreadsheetRows(
+        enquiryDetailData.length > 0
+          ? enquiryDetailData
+          : [{ 'Enquiry ID': 'None', 'Customer Name': '—', 'Email': '—', 'Destination': '—', 'Status': '—', 'Lead Source': '—' }]
+      )
     )
     XLSX.utils.book_append_sheet(workbook, wsEnquiries, 'Enquiries Detail')
 
