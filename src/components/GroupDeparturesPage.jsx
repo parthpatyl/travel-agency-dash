@@ -587,10 +587,10 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
 
       {/* Add / Edit Modal */}
       {showForm && createPortal(
-        <div className="fixed inset-0 z-[100] bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 md:p-8 min-h-screen overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="group-dep-modal-title">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] sm:max-h-[88vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[100] bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 min-h-screen overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="group-dep-modal-title">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
-            <div className="px-5 py-4 sm:px-6 sm:py-4 border-b border-stone-100 flex justify-between items-center bg-stone-50/70 shrink-0">
+            <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/70 shrink-0">
               <div className="min-w-0 pr-2">
                 <h3 id="group-dep-modal-title" className="text-base sm:text-lg font-bold text-stone-900 truncate">{editing ? 'Edit Group Departure' : 'Add Group Departure'}</h3>
                 <p className="text-[11px] sm:text-xs text-stone-500 font-light mt-0.5 truncate">Configure departure batch details, day-by-day itinerary schedule, slots, pricing, and inclusions</p>
@@ -650,13 +650,13 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
 
             {/* Modal Scrollable Content */}
             <form onSubmit={handleSave} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-              <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar">
+              <div className="p-6 sm:p-8 overflow-y-auto overflow-x-hidden space-y-6 flex-1 min-w-0 custom-scrollbar">
                 {!canWrite && <ReadOnlyBanner message="View-only mode — you do not have permission to manage group departures" />}
-                <fieldset disabled={!canWrite} className="space-y-5">
+                <fieldset disabled={!canWrite} className="space-y-6 min-w-0 w-full">
                 
                 {/* TAB 1: DEPARTURE DETAILS */}
                 {formTab === 'details' && (
-                  <div className="space-y-5">
+                  <div className="space-y-6 min-w-0">
                     {/* Base Package Selector */}
                     <div>
                       <div className="flex justify-between items-center mb-1.5">
@@ -709,7 +709,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                               className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-800 outline-none"
                             />
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Duration (Days)</label>
                               <input
@@ -857,9 +857,9 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       <div>
-                        <label htmlFor="form-price-modifier" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                        <label htmlFor="form-price-modifier" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                           Price Modifier ({modalCurrencySymbol})
                         </label>
                         <input
@@ -868,11 +868,11 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                           value={form.priceModifier}
                           onChange={(e) => setForm({ ...form, priceModifier: e.target.value })}
                           placeholder="e.g. 0"
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-855 outline-none"
+                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-855 outline-none"
                         />
                       </div>
                       <div>
-                        <label htmlFor="form-cost-price" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                        <label htmlFor="form-cost-price" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                           Supplier Cost ({modalCurrencySymbol})
                         </label>
                         <input
@@ -881,18 +881,18 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                           value={form.costPrice}
                           onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
                           placeholder="e.g. 150000"
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-855 outline-none"
+                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-855 outline-none"
                         />
                       </div>
                       <div>
-                        <label htmlFor="form-cta-badge" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                        <label htmlFor="form-cta-badge" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                           CTA / Urgency Badge
                         </label>
                         <select
                           id="form-cta-badge"
                           value={form.ctaBadge}
                           onChange={(e) => setForm({ ...form, ctaBadge: e.target.value })}
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-855 outline-none"
+                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-855 outline-none"
                         >
                           <option value="Guaranteed Departure">Guaranteed Departure</option>
                           <option value="Filling Fast">Filling Fast</option>
@@ -902,14 +902,14 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="form-status" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                        <label htmlFor="form-status" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                           Departure Status
                         </label>
                         <select
                           id="form-status"
                           value={form.status}
                           onChange={(e) => setForm({ ...form, status: e.target.value })}
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-855 outline-none"
+                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-855 outline-none"
                         >
                           <option value="scheduled">Scheduled</option>
                           <option value="confirmed">Confirmed</option>
@@ -958,10 +958,10 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
 
                 {/* TAB 2: INCLUSIONS & ITINERARY */}
                 {formTab === 'itinerary' && (
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="form-inclusions" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                  <div className="space-y-6 min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 min-w-0">
+                      <div className="min-w-0">
+                        <label htmlFor="form-inclusions" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                           Batch Inclusions (comma-separated)
                         </label>
                         <input
@@ -970,11 +970,11 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                           value={form.inclusions}
                           onChange={(e) => setForm({ ...form, inclusions: e.target.value })}
                           placeholder="e.g. Flight tickets, Hotel stay, Tour Manager"
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-855 outline-none"
+                          className="w-full min-w-0 bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-855 outline-none"
                         />
                       </div>
-                      <div>
-                        <label htmlFor="form-exclusions" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                      <div className="min-w-0">
+                        <label htmlFor="form-exclusions" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                           Batch Exclusions (comma-separated)
                         </label>
                         <input
@@ -983,14 +983,14 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                           value={form.exclusions}
                           onChange={(e) => setForm({ ...form, exclusions: e.target.value })}
                           placeholder="e.g. Personal expenses, Visa fees, Travel Insurance"
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-855 outline-none"
+                          className="w-full min-w-0 bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-855 outline-none"
                         />
                       </div>
                     </div>
 
                     {/* Day Builder Card */}
-                    <div className="bg-[#FAF9F5] border border-amber-200/70 rounded-xl p-4.5 space-y-4">
-                      <div className="flex items-center justify-between">
+                    <div className="bg-[#FAF9F5] border border-amber-200/70 rounded-xl p-5 sm:p-6 space-y-5 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">
                           {editingItineraryDayIdx !== null ? `Edit Day ${itineraryDayNum}` : 'Add New Departure Day'}
                         </h4>
@@ -1028,37 +1028,37 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                        <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Day #</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-4 min-w-0">
+                        <div className="min-w-0">
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Day #</label>
                           <input
                             type="number"
                             min="1"
                             value={itineraryDayNum}
                             onChange={(e) => setItineraryDayNum(e.target.value)}
-                            className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none font-bold"
+                            className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none font-bold"
                           />
                         </div>
-                        <div className="sm:col-span-3">
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Day Title / Theme</label>
+                        <div className="min-w-0">
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Day Title / Theme</label>
                           <input
                             type="text"
                             value={itineraryDayTitle}
                             onChange={(e) => setItineraryDayTitle(e.target.value)}
                             placeholder="e.g. Arrival & Evening Dhow Cruise Dinner"
-                            className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                            className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Activities & Sightseeing (Markdown Supported)</label>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Activities & Sightseeing (Markdown Supported)</label>
                         <textarea
                           rows="3"
                           value={itineraryDayDesc}
                           onChange={(e) => setItineraryDayDesc(e.target.value)}
                           placeholder="Describe daily activities, flight timings, bus transfers, guided tours..."
-                          className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y"
+                          className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none resize-y"
                         />
                       </div>
 
@@ -1076,7 +1076,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
 
                     {/* Scheduled Days List */}
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-bold text-stone-600 uppercase tracking-wider">
                           Scheduled Days ({form.itinerary?.length || 0})
                         </span>
@@ -1089,23 +1089,23 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                           <p className="text-[11px] text-stone-400 mt-1">Select a base package to import days, or use the builder above.</p>
                         </div>
                       ) : (
-                        <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                        <div className="space-y-3 min-w-0">
                           {form.itinerary.map((dayItem, idx) => (
                             <div
                               key={dayItem.day}
-                              className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 transition-all ${
+                              className={`p-4 rounded-xl border flex items-start justify-between gap-3 transition-all min-w-0 ${
                                 editingItineraryDayIdx === idx
                                   ? 'bg-amber-50/70 border-amber-300 ring-1 ring-amber-400'
                                   : 'bg-white border-stone-200 hover:border-stone-300'
                               }`}
                             >
-                              <div className="flex items-start gap-3 min-w-0">
+                              <div className="flex items-start gap-3 min-w-0 flex-1">
                                 <span className="w-7 h-7 rounded-full bg-amber-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                                   D{dayItem.day}
                                 </span>
-                                <div className="min-w-0 space-y-1">
-                                  <h5 className="font-bold text-xs text-stone-900 truncate">{dayItem.title}</h5>
-                                  <p className="text-[11px] text-stone-600 leading-relaxed line-clamp-2">{dayItem.desc}</p>
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <h5 className="font-bold text-xs text-stone-900 break-words">{dayItem.title}</h5>
+                                  <p className="text-[11px] text-stone-600 leading-relaxed line-clamp-2 break-words">{dayItem.desc}</p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-1 shrink-0 pt-0.5">

@@ -1653,10 +1653,10 @@ export default function BookingsPage({
 
       {/* Add Booking Modal */}
       {showAddForm && (
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-3 sm:p-6 pt-20 sm:pt-24 pb-8 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-booking-modal-title">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-booking-modal-title">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
-            <div className="px-6 py-4 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
+            <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
               <div>
                 <h3 id="add-booking-modal-title" className="text-base sm:text-lg font-bold text-stone-900">Create New Client Reservation</h3>
                 <p className="text-xs text-stone-500 font-light mt-0.5">Log custom reservation and payment details</p>
@@ -1673,9 +1673,9 @@ export default function BookingsPage({
             </div>
             
             <form onSubmit={handleAddBooking} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-              <div className="p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar">
+              <div className="p-6 sm:p-8 overflow-y-auto overflow-x-hidden space-y-5 flex-1 min-w-0 custom-scrollbar">
                 {!canWriteBooking && <ReadOnlyBanner message="View-only mode — you can view but not edit bookings" />}
-                <fieldset disabled={!canWriteBooking} className="space-y-4">
+                <fieldset disabled={!canWriteBooking} className="space-y-5 min-w-0 w-full">
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Client Profile</label>
@@ -1775,7 +1775,7 @@ export default function BookingsPage({
                   const totalNewGuests = (Math.max(1, parseInt(newAdults, 10) || 1)) + (Math.max(0, parseInt(newChildren, 10) || 0))
                   return (
                     <>
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount ({newCurrency})</label>
                           <input
@@ -1784,7 +1784,7 @@ export default function BookingsPage({
                             placeholder="4500"
                             value={newAmount}
                             onChange={(e) => setNewAmount(e.target.value)}
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none transition-all"
                           />
                         </div>
                         <div>
@@ -1795,17 +1795,17 @@ export default function BookingsPage({
                             placeholder="0"
                             value={newDiscount}
                             onChange={(e) => setNewDiscount(e.target.value)}
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none transition-all"
                           />
                         </div>
-                        <div>
+                        <div className="sm:col-span-2">
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Travel Date</label>
                           <input
                             type="date"
                             required
                             value={newDate}
                             onChange={(e) => setNewDate(e.target.value)}
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none transition-all"
                           />
                         </div>
                       </div>
@@ -1943,9 +1943,9 @@ export default function BookingsPage({
 
       {/* Edit Booking Overlay Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-md p-6 animate-in zoom-in duration-200">
-            <div className="flex justify-between items-center pb-4 border-b border-stone-100">
+        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 sm:p-6 overflow-y-auto">
+          <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in duration-200">
+            <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
               <h3 className="text-base font-bold text-stone-900">Edit Client Reservation</h3>
               <button 
                 onClick={() => setShowEditModal(false)}
@@ -1957,9 +1957,9 @@ export default function BookingsPage({
               </button>
             </div>
             
-            <form onSubmit={handleSaveEditBooking} className="space-y-4 pt-4">
+            <form onSubmit={handleSaveEditBooking} className="p-6 sm:p-8 space-y-5 overflow-y-auto overflow-x-hidden flex-1 min-w-0">
               {!canWriteBooking && <ReadOnlyBanner message="View-only mode — you can view but not edit bookings" />}
-              <fieldset disabled={!canWriteBooking}>
+              <fieldset disabled={!canWriteBooking} className="space-y-5 min-w-0 w-full">
               <div>
                 <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Client Full Name</label>
                 <select
@@ -2004,7 +2004,7 @@ export default function BookingsPage({
                 const totalEditGuests = (Math.max(1, parseInt(editAdults, 10) || 1)) + (Math.max(0, parseInt(editChildren, 10) || 0))
                 return (
                   <>
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount ({editCurrency})</label>
                         <input
@@ -2013,7 +2013,7 @@ export default function BookingsPage({
                           placeholder="4500"
                           value={editAmount}
                           onChange={(e) => setEditAmount(e.target.value)}
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none transition-all"
                         />
                       </div>
                       <div>
@@ -2024,10 +2024,10 @@ export default function BookingsPage({
                           placeholder="0"
                           value={editDiscount}
                           onChange={(e) => setEditDiscount(e.target.value)}
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none transition-all"
                         />
                       </div>
-                      <div>
+                      <div className="sm:col-span-2">
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Departure Date</label>
                         <input
                           type="text"
@@ -2035,7 +2035,7 @@ export default function BookingsPage({
                           required
                           value={formatDateDisplay(editDate)}
                           onChange={(e) => setEditDate(parseDateDisplay(e.target.value))}
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3.5 py-2.5 text-sm text-stone-800 outline-none transition-all"
                         />
                       </div>
                     </div>

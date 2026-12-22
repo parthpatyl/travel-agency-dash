@@ -1770,9 +1770,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
       {/* Add Package Modal */}
       {showAddPackageForm && (
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-3 sm:p-6 pt-20 sm:pt-24 pb-8 overflow-y-auto" role="dialog" aria-modal="true">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col h-[85vh] max-h-[85vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center p-6 pb-4 border-b border-stone-100 shrink-0">
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col h-[90vh] max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
               <h3 className="text-base font-bold text-stone-900">{bespokeMode ? 'Add Bespoke Package' : 'Add Vacation Package'}</h3>
               <button
                 onClick={() => { setShowAddPackageForm(false); setBespokeMode(false); setAddFormTab('basic'); }}
@@ -1791,7 +1791,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   e.preventDefault()
                 }
               }}
-              className="flex flex-col flex-1 min-h-0 overflow-hidden p-6 pt-4"
+              className="flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden p-6 sm:p-8 pt-5"
             >
               {/* Modal Step Navigation Bar */}
               <div className="flex border border-stone-200 bg-stone-100/70 rounded-xl p-1 gap-1 mb-4 shrink-0">
@@ -1841,10 +1841,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 </button>
               </div>
 
-              <div className="space-y-4 overflow-y-auto flex-1 min-h-0 pr-1 pb-2">
+              <div className="space-y-6 overflow-y-auto overflow-x-hidden flex-1 min-h-0 min-w-0 pr-1 pb-2">
                 {/* Step 1: Basic & Pricing */}
                 {addFormTab === 'basic' && (
-                  <div className="space-y-4">
+                  <div className="space-y-5 min-w-0">
                     {/* Package Image Upload */}
                     <div className="p-3 bg-stone-50/50 border border-stone-200 rounded-xl">
                       <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Package Image (Cover & Hero)</label>
@@ -1882,7 +1882,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Days <span className="text-rose-500">*</span></label>
                         <input
@@ -1998,7 +1998,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       )
                     })()}
 
-                    <div className={`grid ${bespokeMode ? 'grid-cols-2' : 'grid-cols-3'} gap-4`}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Destination Region</label>
                         <select
@@ -2314,7 +2314,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
                     {/* Existing Days Timeline List */}
                     {pkgFormItinerary.length > 0 && (
-                      <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                      <div className="space-y-3 min-w-0">
                         {pkgFormItinerary.map((item, idx) => (
                           editingPkgFormDayIdx === idx ? (
                             <div key={item.day} className="p-3 bg-amber-50/60 border-2 border-amber-400 rounded-xl space-y-2.5 animate-in fade-in duration-200 shadow-xs">
@@ -2336,8 +2336,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                 </button>
                               </div>
 
-                              <div className="grid grid-cols-4 gap-2">
-                                <div className="col-span-1">
+                              <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-3">
+                                <div className="min-w-0">
                                   <label className="block text-[9px] font-bold text-stone-500 uppercase tracking-wider mb-1">Day No.</label>
                                   <input
                                     type="number"
@@ -2346,7 +2346,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                     className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
                                   />
                                 </div>
-                                <div className="col-span-3">
+                                <div className="min-w-0">
                                   <label className="block text-[9px] font-bold text-stone-500 uppercase tracking-wider mb-1">Day Title</label>
                                   <input
                                     type="text"
@@ -2693,9 +2693,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
       {/* Edit Package Modal */}
       {showEditPackageForm && (
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-3 sm:p-6 pt-20 sm:pt-24 pb-8 overflow-y-auto" role="dialog" aria-modal="true">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col h-[85vh] max-h-[85vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center p-6 pb-4 border-b border-stone-100 shrink-0">
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col h-[90vh] max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
               <h3 className="text-base font-bold text-stone-900">Edit Vacation Package</h3>
               <button
                 onClick={() => { setShowEditPackageForm(false); setEditFormTab('basic'); }}
@@ -2714,10 +2714,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   e.preventDefault()
                 }
               }}
-              className="flex flex-col flex-1 min-h-0 overflow-hidden p-6 pt-4"
+              className="flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden p-6 sm:p-8 pt-5"
             >
               {!canWritePackage && <ReadOnlyBanner message="View-only mode — you can view but not edit this package" />}
-              <fieldset disabled={!canWritePackage} className="flex flex-col flex-1 min-h-0 overflow-hidden space-y-4">
+              <fieldset disabled={!canWritePackage} className="flex flex-col flex-1 min-h-0 min-w-0 w-full overflow-hidden space-y-5">
                 {/* Modal Step Navigation Bar */}
                 <div className="flex border border-stone-200 bg-stone-100/70 rounded-xl p-1 gap-1 shrink-0">
                   <button
@@ -2766,10 +2766,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   </button>
                 </div>
 
-                <div className="space-y-4 overflow-y-auto flex-1 min-h-0 pr-1 pb-2">
+                <div className="space-y-6 overflow-y-auto overflow-x-hidden flex-1 min-h-0 min-w-0 pr-1 pb-2">
                   {/* Step 1: Basic & Pricing */}
                   {editFormTab === 'basic' && (
-                    <div className="space-y-4">
+                    <div className="space-y-5 min-w-0">
                       {/* Package Image Upload */}
                       <div className="p-3 bg-stone-50/50 border border-stone-200 rounded-xl">
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Package Image (Cover & Hero)</label>
@@ -2807,7 +2807,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Days <span className="text-rose-500">*</span></label>
                           <input
@@ -2925,7 +2925,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         )
                       })()}
 
-                      <div className="grid grid-cols-4 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Destination Region</label>
                           <select
@@ -3208,7 +3208,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
                       {/* Existing Days Timeline List */}
                       {editPkgFormItinerary.length > 0 && (
-                        <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                        <div className="space-y-3 min-w-0">
                           {editPkgFormItinerary.map((item, idx) => (
                             editingEditPkgFormDayIdx === idx ? (
                               <div key={item.day} className="p-3 bg-amber-50/60 border-2 border-amber-400 rounded-xl space-y-2.5 animate-in fade-in duration-200 shadow-xs">
@@ -3230,8 +3230,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                   </button>
                                 </div>
 
-                                <div className="grid grid-cols-4 gap-2">
-                                  <div className="col-span-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-3">
+                                  <div className="min-w-0">
                                     <label className="block text-[9px] font-bold text-stone-500 uppercase tracking-wider mb-1">Day No.</label>
                                     <input
                                       type="number"
@@ -3240,7 +3240,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                       className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
                                     />
                                   </div>
-                                  <div className="col-span-3">
+                                  <div className="min-w-0">
                                     <label className="block text-[9px] font-bold text-stone-500 uppercase tracking-wider mb-1">Day Title</label>
                                     <input
                                       type="text"

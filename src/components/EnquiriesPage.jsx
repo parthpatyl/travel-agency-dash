@@ -376,10 +376,10 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
     <div className="space-y-6">
       {/* Create Enquiry Overlay Modal */}
       {showAddForm && (
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-3 sm:p-6 pt-20 sm:pt-24 pb-8 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="enquiry-modal-title">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="enquiry-modal-title">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
-            <div className="px-6 py-4 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
+            <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
               <div>
                 <h3 id="enquiry-modal-title" className="text-base sm:text-lg font-bold text-stone-900">Log New Custom Enquiry</h3>
                 <p className="text-xs text-stone-500 font-light mt-0.5">Capture incoming travel leads and preferences</p>
@@ -401,7 +401,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
             </div>
 
             <form onSubmit={handleCreateEnquiry} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-              <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar">
+              <div className="p-6 sm:p-8 overflow-y-auto overflow-x-hidden space-y-6 flex-1 min-w-0 custom-scrollbar">
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
                     <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">Client Profile</label>

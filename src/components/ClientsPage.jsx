@@ -1189,10 +1189,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
 
       {/* Add Client Modal */}
       {showAddForm && (
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-3 sm:p-6 pt-20 sm:pt-24 pb-8 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-client-heading">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-client-heading">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
-            <div className="px-6 py-4 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
+            <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
               <div>
                 <h3 id="add-client-heading" className="text-base sm:text-lg font-bold text-stone-900">Add New CRM Profile</h3>
                 <p className="text-xs text-stone-500 font-light mt-0.5">Register client details, passport data, and preferences</p>
@@ -1211,9 +1211,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
             </div>
             
             <form onSubmit={handleAddClient} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-              <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar">
+              <div className="p-6 sm:p-8 overflow-y-auto overflow-x-hidden space-y-6 flex-1 min-w-0 custom-scrollbar">
                 {!canWriteClient && <ReadOnlyBanner message="View-only mode — you can view but not edit client profiles" />}
-                <fieldset disabled={!canWriteClient} className="space-y-5">
+                <fieldset disabled={!canWriteClient} className="space-y-6 min-w-0 w-full">
                 {toast && (
                   <div className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${
                     toast.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'
@@ -1428,9 +1428,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                 </div>
 
                 {/* Visa Section */}
-                <div className="border-t border-stone-100 pt-4 space-y-3">
+                <div className="border-t border-stone-100 pt-5 space-y-4">
                   <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">Active Visa Clearance</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Target Country</label>
                       <input
@@ -1465,9 +1465,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                 </div>
 
                 {/* Emergency Contact Section */}
-                <div className="border-t border-stone-100 pt-4 space-y-3">
+                <div className="border-t border-stone-100 pt-5 space-y-4">
                   <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">Emergency Contact Information</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Full Name</label>
                       <input
@@ -1539,9 +1539,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
 
       {/* Edit Client Modal */}
       {showEditForm && (
-        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-lg p-6 animate-in zoom-in duration-200">
-            <div className="flex justify-between items-center pb-4 border-b border-stone-100">
+        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in duration-200">
+            <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
               <h3 className="text-base font-bold text-stone-900">Edit Client CRM Profile</h3>
               <button 
                 onClick={() => setShowEditForm(false)}
@@ -1553,9 +1553,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               </button>
             </div>
             
-            <form onSubmit={handleSaveEdit} className="space-y-4 pt-4 max-h-[70vh] overflow-y-auto pr-1">
+            <form onSubmit={handleSaveEdit} className="p-6 sm:p-8 space-y-5 overflow-y-auto overflow-x-hidden flex-1 min-w-0">
               {!canWriteClient && <ReadOnlyBanner message="View-only mode — you can view but not edit client profiles" />}
-              <fieldset disabled={!canWriteClient}>
+              <fieldset disabled={!canWriteClient} className="space-y-5 min-w-0 w-full">
               {toast && (
                 <div className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${
                   toast.type === 'warning' ? 'bg-amber-50 text-amber-700 border-amber-200' :
@@ -1762,9 +1762,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               </div>
 
               {/* Visa Clearances Section */}
-              <div className="border-t border-stone-100 pt-3">
-                <h4 className="text-xs font-bold text-stone-900 mb-2">Active Visa Clearance</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="border-t border-stone-100 pt-4">
+                <h4 className="text-xs font-bold text-stone-900 mb-3">Active Visa Clearance</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Target Country</label>
                     <input
@@ -1799,9 +1799,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               </div>
 
               {/* Emergency Contact Section */}
-              <div className="border-t border-stone-100 pt-3">
-                <h4 className="text-xs font-bold text-stone-900 mb-2">Emergency Contact Information</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="border-t border-stone-100 pt-4">
+                <h4 className="text-xs font-bold text-stone-900 mb-3">Emergency Contact Information</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Full Name</label>
                     <input

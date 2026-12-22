@@ -521,10 +521,10 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
 
       {/* Add / Edit Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-3 sm:p-6 pt-20 sm:pt-24 pb-8 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="testimonial-modal-title">
-          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="testimonial-modal-title">
+          <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header */}
-            <div className="px-6 py-4 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
+            <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
               <div>
                 <h3 id="testimonial-modal-title" className="text-base sm:text-lg font-bold text-stone-900">{editing ? 'Edit Story / Review' : 'Add Story / Review'}</h3>
                 <p className="text-xs text-stone-500 font-light mt-0.5">Manage customer reviews and team field stories</p>
@@ -542,9 +542,9 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
             </div>
 
             <form onSubmit={handleSave} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-              <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar">
+              <div className="p-6 sm:p-8 overflow-y-auto overflow-x-hidden space-y-6 flex-1 min-w-0 custom-scrollbar">
                 {!canWriteTestimonial && <ReadOnlyBanner message="View-only mode — you can view but not edit testimonials" />}
-                <fieldset disabled={!canWriteTestimonial} className="space-y-5">
+                <fieldset disabled={!canWriteTestimonial} className="space-y-6 min-w-0 w-full">
                   
                   {/* Role & Status selectors */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
