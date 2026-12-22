@@ -198,7 +198,7 @@ describe('Milestone 3 Admin Dashboard Enhancements (R5 - R10)', () => {
 
       expect(screen.getByText('Rahul Sharma')).toBeInTheDocument()
       expect(screen.getByText('Active')).toBeInTheDocument()
-      expect(screen.getByText(/Kyoto Zen Discovery/i)).toBeInTheDocument()
+      expect(screen.getByText('Kyoto Zen Discovery (2026-11-15)')).toBeInTheDocument()
     })
 
     it('BookingsPage status change to Cancelled calls setClients and syncs client status', async () => {

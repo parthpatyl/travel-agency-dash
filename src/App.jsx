@@ -19,6 +19,7 @@ import NotificationCenter, { CriticalAlertBanner, NotificationSidebar } from './
 import OptimizedImage from './components/OptimizedImage'
 import logo from './assets/logo.webp'
 import { roleHas } from './utils/permissions'
+import { formatCurrency } from './utils/currency'
 import { 
   getQueue, 
   enqueueRequest, 
@@ -209,6 +210,7 @@ function App() {
   const [bookingDraft, setBookingDraft] = useState(null)
   const [initialSelectedBookingId, setInitialSelectedBookingId] = useState(null)
   const [initialSelectedPackageId, setInitialSelectedPackageId] = useState(null)
+  const [departureFilterPackageId, setDepartureFilterPackageId] = useState(null)
   const [initialApprovalId, setInitialApprovalId] = useState(null)
   const [initialApprovalFilter, setInitialApprovalFilter] = useState('pending')
 
@@ -1768,7 +1770,14 @@ function App() {
                         </thead>
                         <tbody className="divide-y divide-stone-100">
                           {filteredBookings.length > 0 ? (
-                            filteredBookings.slice(0, 5).map((b) => (
+                            filteredBookings.slice(0, 5).map((b) => {
+                              const linkedBookingPkg = packages.find(p =>
+                                (b.packageId && String(p.id) === String(b.packageId)) ||
+                                (b.package_id && String(p.id) === String(b.package_id)) ||
+                                p.name === b.package
+                              )
+                              const bookingCurrency = b.currency || linkedBookingPkg?.currency || 'INR'
+                              return (
                               <tr
                                 key={b.id}
                                 onClick={() => {
@@ -1780,7 +1789,7 @@ function App() {
                                 <td className="py-2 px-3.5 font-mono text-[11px] text-stone-500">{b.id}</td>
                                 <td className="py-2 px-3.5 font-semibold text-stone-900">{b.client}</td>
                                 <td className="py-2 px-3.5 text-stone-600">{b.package}</td>
-                                <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold text-stone-800">₹{Number(b.amount).toLocaleString('en-IN')}</td>
+                                <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold text-stone-800">{formatCurrency(b.amount, bookingCurrency)}</td>
                                 <td className="py-2 px-3.5 text-stone-500 tabular-nums">{b.date}</td>
                                 <td className="py-2 px-3.5 text-right">
                                   <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
@@ -1792,7 +1801,8 @@ function App() {
                                   </span>
                                 </td>
                               </tr>
-                            ))
+                              )
+                            })
                           ) : (
                             <tr>
                               <td colSpan="6" className="py-8 text-center text-stone-400">
@@ -1842,8 +1852,10 @@ function App() {
                               const pct = Math.min(100, Math.round(((slots.booked || 0) / (slots.total || 1)) * 100)) || 0
                               const depDate = dep.departureDate ? new Date(dep.departureDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : '—'
                               const retDate = dep.returnDate ? new Date(dep.returnDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
-                              const basePrice = dep.packageBasePrice || 0
+                              const linkedPkg = packages.find(p => String(p.id) === String(dep.packageId))
+                              const basePrice = dep.packageBasePrice ?? linkedPkg?.basePrice ?? 0
                               const finalPrice = basePrice + (dep.priceModifier || 0)
+                              const depCurrency = dep.packageCurrency || linkedPkg?.currency || 'INR'
 
                               return (
                                 <tr
@@ -1876,7 +1888,7 @@ function App() {
                                     </div>
                                   </td>
                                   <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold text-stone-800">
-                                    {finalPrice > 0 ? `₹${finalPrice.toLocaleString('en-IN')}` : '—'}
+                                    {finalPrice > 0 ? formatCurrency(finalPrice, depCurrency) : '—'}
                                   </td>
                                   <td className="py-2 px-3.5 text-right">
                                     <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
@@ -2144,6 +2156,10 @@ function App() {
               token={token}
               initialSelectedPackageId={initialSelectedPackageId}
               onSelectPackage={setInitialSelectedPackageId}
+              onManagePackageDates={(pkgId) => {
+                setDepartureFilterPackageId(pkgId)
+                setActiveTab('groupDepartures')
+              }}
             />
           )}
 
@@ -2164,6 +2180,8 @@ function App() {
               setPackages={setPackages}
               addNotification={addNotification}
               user={user}
+              initialPackageFilter={departureFilterPackageId}
+              onClearPackageFilter={() => setDepartureFilterPackageId(null)}
             />
           )}
 

@@ -202,13 +202,23 @@ export default function EnquiryDetailModal({
 
   const handleConvertToBooking = () => {
     if (!enquiry) return
+
+    const enqAdults = enquiry.adults ?? enquiry.preferences?.adults
+    const enqChildren = enquiry.children ?? enquiry.preferences?.children
+    const adultsCount = Number(enqAdults ?? enquiry.guests ?? 1)
+    const childrenCount = Number(enqChildren ?? 0)
+    const totalGuests = (enqAdults !== undefined || enqChildren !== undefined)
+      ? (adultsCount + childrenCount)
+      : (Number(enquiry.guests) || 1)
     
     // Set booking draft
     setBookingDraft({
       client: enquiry.name,
       clientEmail: enquiry.email,
       package: enquiry.destination,
-      guests: enquiry.guests,
+      guests: totalGuests,
+      adults: adultsCount,
+      children: childrenCount,
       date: enquiry.travelDate,
       notes: enquiry.notes
     })
@@ -367,13 +377,30 @@ export default function EnquiryDetailModal({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 p-3 border border-stone-100 rounded-xl">
-                    <UsersIcon className="w-4 h-4 text-stone-400" />
-                    <div>
-                      <span className="text-[9px] text-stone-400 font-medium block">Group Size</span>
-                      <span className="text-xs font-bold text-stone-800">{enquiry.guests} {enquiry.guests > 1 ? 'Travellers' : 'Traveller'}</span>
-                    </div>
-                  </div>
+                  {(() => {
+                    const enqAdults = enquiry.adults ?? enquiry.preferences?.adults
+                    const enqChildren = enquiry.children ?? enquiry.preferences?.children
+                    const adultsCount = Number(enqAdults ?? enquiry.guests ?? 1)
+                    const childrenCount = Number(enqChildren ?? 0)
+                    const totalGuests = (enqAdults !== undefined || enqChildren !== undefined)
+                      ? (adultsCount + childrenCount)
+                      : (Number(enquiry.guests) || 1)
+
+                    return (
+                      <div className="flex items-center gap-2.5 p-3 border border-stone-100 rounded-xl">
+                        <UsersIcon className="w-4 h-4 text-stone-400 shrink-0" />
+                        <div>
+                          <span className="text-[9px] text-stone-400 font-medium block">Group Size</span>
+                          <span className="text-xs font-bold text-stone-800 block">
+                            {totalGuests} {totalGuests === 1 ? 'Traveller' : 'Travellers'}
+                          </span>
+                          <span className="text-[10px] text-stone-500 font-medium">
+                            {adultsCount} {adultsCount === 1 ? 'Adult' : 'Adults'}, {childrenCount} {childrenCount === 1 ? 'Child' : 'Children'}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })()}
                 </div>
               </div>
 

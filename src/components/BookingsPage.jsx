@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateEmail, validatePhone, validateName, validatePrice, validateGuests } from '../utils/validation'
+import { formatCurrency } from '../utils/currency'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
@@ -74,7 +75,8 @@ export default function BookingsPage({
   const [editAmount, setEditAmount] = useState('')
   const [editDiscount, setEditDiscount] = useState('')
   const [editDate, setEditDate] = useState('')
-  const [editGuests, setEditGuests] = useState('1')
+  const [editAdults, setEditAdults] = useState('1')
+  const [editChildren, setEditChildren] = useState('0')
   const [editStatus, setEditStatus] = useState('Pending')
   const [editDirectives, setEditDirectives] = useState('')
 
@@ -84,7 +86,8 @@ export default function BookingsPage({
   const [newAmount, setNewAmount] = useState('')
   const [newDiscount, setNewDiscount] = useState('')
   const [newDate, setNewDate] = useState('')
-  const [newGuests, setNewGuests] = useState('1')
+  const [newAdults, setNewAdults] = useState('1')
+  const [newChildren, setNewChildren] = useState('0')
   const [newStatus, setNewStatus] = useState('Pending')
   const [newPaymentMethod, setNewPaymentMethod] = useState('Bank Transfer')
   const [newPaymentStatus, setNewPaymentStatus] = useState('Pending')
@@ -149,12 +152,23 @@ export default function BookingsPage({
       /* eslint-disable react-hooks/set-state-in-effect */
       setNewClient(byEmail ? byEmail.name : bookingDraft.client)
     }
-    if (bookingDraft.guests) setNewGuests(bookingDraft.guests.toString())
+    const draftAdults = bookingDraft.adults !== undefined
+      ? Math.max(1, parseInt(bookingDraft.adults, 10) || 1)
+      : Math.max(1, parseInt(bookingDraft.guests || 1, 10) || 1)
+    const draftChildren = bookingDraft.children !== undefined
+      ? Math.max(0, parseInt(bookingDraft.children, 10) || 0)
+      : 0
+    if (bookingDraft.guests || bookingDraft.adults !== undefined || bookingDraft.children !== undefined) {
+      setNewAdults(String(draftAdults))
+      setNewChildren(String(draftChildren))
+    }
     if (bookingDraft.package) {
       setNewPackage(bookingDraft.package)
       const matchedPkg = packages.find(p => p.name === bookingDraft.package)
       if (matchedPkg) {
-        const guests = parseInt(bookingDraft.guests || newGuests) || 1
+        const guests = (bookingDraft.adults !== undefined || bookingDraft.children !== undefined)
+          ? (draftAdults + draftChildren)
+          : (parseInt(bookingDraft.guests, 10) || (Math.max(1, parseInt(newAdults, 10) || 1) + Math.max(0, parseInt(newChildren, 10) || 0)))
         setNewAmount((matchedPkg.basePrice * guests).toString())
       }
     }
@@ -259,7 +273,18 @@ export default function BookingsPage({
       if (addNotification) addNotification(editAmountCheck.error, 'warning')
       return
     }
-    const editGuestsCheck = validateGuests(editGuests || 1)
+    const editAdultsNum = parseInt(editAdults, 10)
+    const editChildrenNum = parseInt(editChildren, 10)
+    if (isNaN(editAdultsNum) || editAdultsNum < 1) {
+      if (addNotification) addNotification('Adults must be at least 1', 'warning')
+      return
+    }
+    if (isNaN(editChildrenNum) || editChildrenNum < 0) {
+      if (addNotification) addNotification('Children cannot be negative', 'warning')
+      return
+    }
+    const newGuestCount = editAdultsNum + editChildrenNum
+    const editGuestsCheck = validateGuests(newGuestCount)
     if (!editGuestsCheck.isValid) {
       if (addNotification) addNotification(editGuestsCheck.error, 'warning')
       return
@@ -273,7 +298,6 @@ export default function BookingsPage({
     }
 
     // Slot validation guard (read-only check; backend is the source of truth)
-    const newGuestCount = parseInt(editGuests) || 1
     if (editBookingObj.package !== editPackage || newGuestCount !== (editBookingObj.guests || 1)) {
       const targetPkg = packages.find(p => p.name === editPackage)
       if (targetPkg) {
@@ -329,7 +353,9 @@ export default function BookingsPage({
               discountValue: editDiscount ? parseFloat(editDiscount) : 0,
               date: formattedDate,
               status: editStatus,
-              guests: parseInt(editGuests) || 1,
+              guests: newGuestCount,
+              adults: editAdultsNum,
+              children: editChildrenNum,
               notes: 'Pricing change — requires admin approval',
               specialDirectives: parsedDirectives
             })
@@ -375,7 +401,9 @@ export default function BookingsPage({
       discountValue: editDiscount ? parseFloat(editDiscount) : 0,
       date: formattedDate,
       status: editStatus,
-      guests: parseInt(editGuests) || 1,
+      guests: newGuestCount,
+      adults: editAdultsNum,
+      children: editChildrenNum,
       specialDirectives: parsedDirectives,
       progress: updatedProgress,
       ...(finalReason ? { cancellationReason: finalReason } : {})
@@ -427,7 +455,9 @@ export default function BookingsPage({
           discountValue: editDiscount ? parseFloat(editDiscount) : 0,
           date: formattedDate,
           status: editStatus,
-          guests: parseInt(editGuests) || 1,
+          guests: newGuestCount,
+          adults: editAdultsNum,
+          children: editChildrenNum,
           specialDirectives: parsedDirectives,
           cancellationReason: finalReason || editBookingObj.cancellationReason
         })
@@ -600,6 +630,18 @@ export default function BookingsPage({
 
   const handleAddBooking = (e) => {
     e.preventDefault()
+
+    const newAdultsNum = parseInt(newAdults, 10)
+    const newChildrenNum = parseInt(newChildren, 10)
+    if (isNaN(newAdultsNum) || newAdultsNum < 1) {
+      if (addNotification) addNotification('Adults must be at least 1', 'warning')
+      return
+    }
+    if (isNaN(newChildrenNum) || newChildrenNum < 0) {
+      if (addNotification) addNotification('Children cannot be negative', 'warning')
+      return
+    }
+    const totalGuestCount = newAdultsNum + newChildrenNum
     
     let activeClientName = newClient
     if (clientMode === 'new') {
@@ -635,9 +677,14 @@ export default function BookingsPage({
         status: 'Inquiry',
         totalSpent: parseFloat(newAmount) || 0,
         tripsCount: 1,
+        travelDestination: newPackage,
+        travelDate: newDate,
+        adults: newAdultsNum,
+        children: newChildrenNum,
+        guests: totalGuestCount,
         nextTrip: newDate ? formatDate(newDate) : 'Pending',
         lastContact: new Date().toISOString().split('T')[0],
-        preferences: { accommodations: '5-Star Luxury', dietary: 'None' },
+        preferences: { accommodations: '5-Star Luxury', dietary: 'None', travelDestination: newPackage, travelDate: newDate, adults: newAdultsNum, children: newChildrenNum },
         logs: [
           {
             time: new Date().toISOString().replace('T', ' ').substring(0, 16),
@@ -660,7 +707,7 @@ export default function BookingsPage({
       return
     }
 
-    const guestsCheck = validateGuests(newGuests || 1)
+    const guestsCheck = validateGuests(totalGuestCount)
     if (!guestsCheck.isValid) {
       if (addNotification) addNotification(guestsCheck.error, 'warning')
       return
@@ -677,10 +724,9 @@ export default function BookingsPage({
     // Check package availability (per-guest slot consumption)
     const targetPkg = packages.find(p => p.name === newPackage)
     if (targetPkg) {
-      const guestCount = parseInt(newGuests) || 1
       const slotsLeft = targetPkg.slots.total - targetPkg.slots.booked
-      if (slotsLeft < guestCount) {
-        const msg = `Error: Not enough slots for ${guestCount} guests in ${newPackage}. Only ${slotsLeft} left.`
+      if (slotsLeft < totalGuestCount) {
+        const msg = `Error: Not enough slots for ${totalGuestCount} guests in ${newPackage}. Only ${slotsLeft} left.`
         if (addNotification) {
           addNotification(msg, 'warning')
         } else {
@@ -692,7 +738,7 @@ export default function BookingsPage({
     }
     
     const newId = `BK-${crypto.randomUUID()}`
-    const guestCount = parseInt(newGuests) || 1
+    const guestCount = totalGuestCount
 
     const parsedDirectives = newDirectives
       ? newDirectives.split(',').map(s => s.trim()).filter(Boolean)
@@ -706,11 +752,14 @@ export default function BookingsPage({
       id: newId,
       client: activeClientName,
       package: newPackage,
+      currency: targetPkg?.currency || 'INR',
       amount: parseFloat(newAmount) || 0,
       discountValue: newDiscount ? parseFloat(newDiscount) : 0,
       date: formatDate(newDate),
       status: newStatus,
       guests: guestCount,
+      adults: newAdultsNum,
+      children: newChildrenNum,
       specialDirectives: parsedDirectives,
       progress: initialProgress
     }
@@ -731,7 +780,7 @@ export default function BookingsPage({
                 time: timestamp,
                 text: `System: Created new booking ${newId} for package "${newPackage}" (Departure: ${newDate}, Status: ${newStatus})`
               },
-              ...c.logs
+              ...(c.logs || [])
             ]
           }
         }
@@ -754,10 +803,17 @@ export default function BookingsPage({
     setNewAmount('')
     setNewDiscount('')
     setNewDate('')
-    setNewGuests('1')
+    setNewAdults('1')
+    setNewChildren('0')
     setNewStatus('Pending')
     setNewDirectives('')
     setShowAddForm(false)
+  }
+
+  const getBookingCurrency = (booking) => {
+    if (booking?.currency) return booking.currency
+    const pkg = packages.find(p => p.name === booking?.package || (booking?.package_id && p.id === booking.package_id))
+    return pkg?.currency || 'INR'
   }
 
   const filtered = bookings.filter(b => {
@@ -963,8 +1019,17 @@ export default function BookingsPage({
                         </td>
                         <td className="py-3.5 px-6 text-stone-600">{b.package}</td>
                         <td className="py-3.5 px-6 font-bold text-stone-800">
-                          ₹{Number(b.amount).toLocaleString('en-IN')}
-                          {b.usdAmount != null && <span className="ml-1 text-[9px] text-stone-500 font-medium">{formatUSD(b.usdAmount)}</span>}
+                          {(() => {
+                            const bCurrency = getBookingCurrency(b)
+                            return (
+                              <>
+                                {formatCurrency(b.amount, bCurrency)}
+                                {bCurrency === 'INR' && b.usdAmount != null && (
+                                  <span className="ml-1 text-[9px] text-stone-500 font-medium">{formatUSD(b.usdAmount)}</span>
+                                )}
+                              </>
+                            )
+                          })()}
                         </td>
                         <td className="py-3.5 px-6 text-stone-500">{b.date}</td>
                         <td className="py-3.5 px-6">
@@ -1154,10 +1219,24 @@ export default function BookingsPage({
                         )}
 
                         <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-stone-100 text-stone-500">
-                          <div>
-                            <span className="font-bold text-stone-400 text-[9px] uppercase tracking-wider block">Guests</span>
-                            <span className="font-semibold text-stone-800">{selectedBooking.guests || 1} Person(s)</span>
-                          </div>
+                          {(() => {
+                            const bAdults = Number(selectedBooking.adults ?? selectedBooking.guests ?? 1)
+                            const bChildren = Number(selectedBooking.children ?? 0)
+                            const bTotal = (selectedBooking.adults !== undefined || selectedBooking.children !== undefined)
+                              ? (bAdults + bChildren)
+                              : (Number(selectedBooking.guests) || 1)
+                            return (
+                              <div>
+                                <span className="font-bold text-stone-400 text-[9px] uppercase tracking-wider block">Guests</span>
+                                <span className="font-semibold text-stone-800 block">
+                                  {bTotal} {bTotal === 1 ? 'Guest' : 'Guests'}
+                                </span>
+                                <span className="text-[10px] text-stone-500 font-medium">
+                                  {bAdults} {bAdults === 1 ? 'Adult' : 'Adults'}, {bChildren} {bChildren === 1 ? 'Child' : 'Children'}
+                                </span>
+                              </div>
+                            )
+                          })()}
                           <div>
                             <span className="font-bold text-stone-400 text-[9px] uppercase tracking-wider block">Travel Date</span>
                             <span className="font-semibold text-stone-800">{selectedBooking.date || 'Flexible'}</span>
@@ -1335,7 +1414,9 @@ export default function BookingsPage({
 
               {/* Dynamic Invoicing Breakdown — Client View */}
               {(() => {
-                const bookingPkg = packages.find(p => p.name === selectedBooking.package)
+                const bookingPkg = packages.find(p => p.name === selectedBooking.package || (selectedBooking.package_id && p.id === selectedBooking.package_id))
+                const bookingCurrency = selectedBooking.currency || bookingPkg?.currency || 'INR'
+                const fmtMoney = (val) => formatCurrency(Math.round(val), bookingCurrency)
                 const perGuestPrice = bookingPkg?.basePrice || Number(selectedBooking.amount) || 0
                 const costPerGuest = bookingPkg?.costPrice || 0
                 const guestCount = selectedBooking.guests || 1
@@ -1346,7 +1427,7 @@ export default function BookingsPage({
                 const taxableAmount = grossSubtotal - discountAmount
                 const gstAmount = taxableAmount * (taxRate / 100)
                 const netTotal = taxableAmount + gstAmount
-                const depositPct = parseFloat(settings.depositPercent ?? 20)
+                const depositPct = parseFloat(settings?.depositPercent ?? 20)
                 const progressVal = selectedBooking.progress || defaultProgress
                 const hasFinalPayment = progressVal.finalPayment ?? false
                 const hasDepositPaid = progressVal.depositPaid ?? false
@@ -1360,34 +1441,34 @@ export default function BookingsPage({
 
                 const outstandingBalance = Math.round(netTotal) - Math.round(depositCollected)
                 const grossMargin = grossSubtotal - totalCost
-                const _markupPct = parseFloat(settings.rules?.markup ?? settings.defaultMarkup ?? '15') // eslint-disable-line no-unused-vars
-                const splitPct = parseFloat(settings.rules?.agentSplit ?? settings.defaultAgentSplit ?? '40')
+                const _markupPct = parseFloat(settings?.rules?.markup ?? settings?.defaultMarkup ?? '15') // eslint-disable-line no-unused-vars
+                const splitPct = parseFloat(settings?.rules?.agentSplit ?? settings?.defaultAgentSplit ?? '40')
                 const agentCommissionSplit = grossMargin * (splitPct / 100)
                 const agencyNetMargin = grossMargin - agentCommissionSplit
-                const inrToUsdRate = parseFloat(settings.inrToUsdRate ?? 0)
+                const inrToUsdRate = parseFloat(settings?.inrToUsdRate ?? 0)
                 const toUSD = (inr) => inrToUsdRate > 0 ? inr / inrToUsdRate : null // eslint-disable-line no-unused-vars
-                const usd = (inr) => inrToUsdRate > 0 && inr != null ? `${Number(inr / inrToUsdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
+                const usd = (inr) => bookingCurrency === 'INR' && inrToUsdRate > 0 && inr != null ? formatUSD(inr / inrToUsdRate) : ''
 
                 return (
                   <div className="border-t border-stone-100 pt-4 space-y-2">
                     <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Invoice Breakdown</h4>
                     <div className="flex justify-between text-xs">
-                      <span className="text-stone-500 font-medium">Gross Subtotal <span className="text-[9px] text-stone-400">({guestCount} × ₹{perGuestPrice.toLocaleString('en-IN')})</span></span>
-                      <span className="font-semibold text-stone-800">₹{Math.round(grossSubtotal).toLocaleString('en-IN')}{usd(grossSubtotal) && <span className="ml-1 text-[9px] text-stone-400">{usd(grossSubtotal)}</span>}</span>
+                      <span className="text-stone-500 font-medium">Gross Subtotal <span className="text-[9px] text-stone-400">({guestCount} × {formatCurrency(perGuestPrice, bookingCurrency)})</span></span>
+                      <span className="font-semibold text-stone-800">{fmtMoney(grossSubtotal)}{usd(grossSubtotal) && <span className="ml-1 text-[9px] text-stone-400">{usd(grossSubtotal)}</span>}</span>
                     </div>
                     {discountAmount > 0 && (
                       <div className="flex justify-between text-xs">
                         <span className="text-emerald-600 font-medium">Applied Discount</span>
-                        <span className="font-semibold text-emerald-700">−₹{Math.round(discountAmount).toLocaleString('en-IN')}{usd(discountAmount) && <span className="ml-1 text-[9px] text-emerald-400">{usd(discountAmount)}</span>}</span>
+                        <span className="font-semibold text-emerald-700">−{fmtMoney(discountAmount)}{usd(discountAmount) && <span className="ml-1 text-[9px] text-emerald-400">{usd(discountAmount)}</span>}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-xs">
                       <span className="text-stone-500 font-medium">GST / Taxes <span className="text-[9px] text-stone-400">({taxRate}%)</span></span>
-                      <span className="font-semibold text-stone-800">₹{Math.round(gstAmount).toLocaleString('en-IN')}{usd(gstAmount) && <span className="ml-1 text-[9px] text-stone-400">{usd(gstAmount)}</span>}</span>
+                      <span className="font-semibold text-stone-800">{fmtMoney(gstAmount)}{usd(gstAmount) && <span className="ml-1 text-[9px] text-stone-400">{usd(gstAmount)}</span>}</span>
                     </div>
                     <div className="flex justify-between text-xs border-t border-stone-200/50 pt-2">
                       <span className="text-stone-800 font-bold">Net Total</span>
-                      <span className="font-extrabold text-stone-900">₹{Math.round(netTotal).toLocaleString('en-IN')}{usd(netTotal) && <span className="ml-1 text-[9px] text-stone-500">{usd(netTotal)}</span>}</span>
+                      <span className="font-extrabold text-stone-900">{fmtMoney(netTotal)}{usd(netTotal) && <span className="ml-1 text-[9px] text-stone-500">{usd(netTotal)}</span>}</span>
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-stone-500 font-medium">
@@ -1396,12 +1477,12 @@ export default function BookingsPage({
                           ({hasFinalPayment ? '100%' : hasDepositPaid ? `${depositPct}% advance` : `0% of ${depositPct}% advance`})
                         </span>
                       </span>
-                      <span className="font-semibold text-stone-800">₹{Math.round(depositCollected).toLocaleString('en-IN')}{usd(depositCollected) && <span className="ml-1 text-[9px] text-stone-400">{usd(depositCollected)}</span>}</span>
+                      <span className="font-semibold text-stone-800">{fmtMoney(depositCollected)}{usd(depositCollected) && <span className="ml-1 text-[9px] text-stone-400">{usd(depositCollected)}</span>}</span>
                     </div>
                     <div className="flex justify-between text-xs border-t border-stone-100 pb-2">
                       <span className="text-stone-800 font-bold">Outstanding Balance</span>
                       <span className={`font-bold ${outstandingBalance <= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                        {outstandingBalance <= 0 ? '₹0' : `₹${outstandingBalance.toLocaleString('en-IN')}`}{usd(outstandingBalance) && outstandingBalance > 0 && <span className="ml-1 text-[9px] text-stone-400">{usd(outstandingBalance)}</span>}
+                        {outstandingBalance <= 0 ? formatCurrency(0, bookingCurrency) : formatCurrency(outstandingBalance, bookingCurrency)}{usd(outstandingBalance) && outstandingBalance > 0 && <span className="ml-1 text-[9px] text-stone-400">{usd(outstandingBalance)}</span>}
                       </span>
                     </div>
 
@@ -1411,20 +1492,20 @@ export default function BookingsPage({
                         <div className="border-t border-dashed border-stone-200/60 pt-2 space-y-1.5">
                           <h4 className="text-[10px] font-bold text-stone-700 uppercase tracking-wider">Margin &amp; Commission</h4>
                           <div className="flex justify-between text-[10px]">
-                            <span className="text-stone-500">Supplier Cost <span className="text-[8px] text-stone-400">({guestCount} × ₹{Math.round(costPerGuest).toLocaleString('en-IN')})</span></span>
-                            <span className="font-semibold text-stone-600">₹{Math.round(totalCost).toLocaleString('en-IN')}{usd(totalCost) && <span className="ml-1 text-[8px] text-stone-400">{usd(totalCost)}</span>}</span>
+                            <span className="text-stone-500">Supplier Cost <span className="text-[8px] text-stone-400">({guestCount} × {fmtMoney(costPerGuest)})</span></span>
+                            <span className="font-semibold text-stone-600">{fmtMoney(totalCost)}{usd(totalCost) && <span className="ml-1 text-[8px] text-stone-400">{usd(totalCost)}</span>}</span>
                           </div>
                           <div className="flex justify-between text-[10px]">
                             <span className="text-stone-500">Gross Margin</span>
-                            <span className="font-semibold text-emerald-600">₹{Math.round(grossMargin).toLocaleString('en-IN')}{usd(grossMargin) && <span className="ml-1 text-[8px] text-emerald-400">{usd(grossMargin)}</span>}</span>
+                            <span className="font-semibold text-emerald-600">{fmtMoney(grossMargin)}{usd(grossMargin) && <span className="ml-1 text-[8px] text-emerald-400">{usd(grossMargin)}</span>}</span>
                           </div>
                           <div className="flex justify-between text-[10px]">
                             <span className="text-stone-500">Agent Commission <span className="text-[8px] text-stone-400">({splitPct}% of margin)</span></span>
-                            <span className="font-semibold text-stone-600">₹{Math.round(agentCommissionSplit).toLocaleString('en-IN')}{usd(agentCommissionSplit) && <span className="ml-1 text-[8px] text-stone-400">{usd(agentCommissionSplit)}</span>}</span>
+                            <span className="font-semibold text-stone-600">{fmtMoney(agentCommissionSplit)}{usd(agentCommissionSplit) && <span className="ml-1 text-[8px] text-stone-400">{usd(agentCommissionSplit)}</span>}</span>
                           </div>
                           <div className="flex justify-between text-[10px] font-bold border-t border-stone-200/60 pt-1">
                             <span className="text-amber-700">Agency Net Margin</span>
-                            <span className="text-amber-800">₹{Math.round(agencyNetMargin).toLocaleString('en-IN')}{usd(agencyNetMargin) && <span className="ml-1 text-[8px] text-stone-500">{usd(agencyNetMargin)}</span>}</span>
+                            <span className="text-amber-800">{fmtMoney(agencyNetMargin)}{usd(agencyNetMargin) && <span className="ml-1 text-[8px] text-stone-500">{usd(agencyNetMargin)}</span>}</span>
                           </div>
                         </div>
                       </>
@@ -1524,7 +1605,8 @@ export default function BookingsPage({
                     setEditAmount(String(selectedBooking.amount))
                     setEditDiscount(String(selectedBooking.discountValue ?? ''))
                     setEditDate(parseDateToInputFormat(selectedBooking.date))
-                    setEditGuests(String(selectedBooking.guests || 1))
+                    setEditAdults(String(selectedBooking.adults ?? selectedBooking.guests ?? 1))
+                    setEditChildren(String(selectedBooking.children ?? 0))
                     setEditStatus(selectedBooking.status)
                     setEditCancellationReason(selectedBooking.cancellationReason || 'Price too high / Budget constraints')
                     setEditDirectives((selectedBooking.specialDirectives || []).join(', '))
@@ -1674,52 +1756,109 @@ export default function BookingsPage({
                       setNewPackage(e.target.value)
                       const pkg = packages.find(p => p.name === e.target.value)
                       if (pkg) {
-                        setNewAmount(pkg.basePrice || '')
+                        const total = (Math.max(1, parseInt(newAdults, 10) || 1)) + (Math.max(0, parseInt(newChildren, 10) || 0))
+                        setNewAmount(pkg.basePrice ? String(pkg.basePrice * total) : '')
                       }
                     }}
                     className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
                   >
                     <option value="">Select a package...</option>
                     {packages.map(p => (
-                      <option key={p.id} value={p.name}>{p.name} ({p.duration} - ₹{p.basePrice})</option>
+                      <option key={p.id} value={p.name}>{p.name} ({p.duration} - {formatCurrency(p.basePrice, p.currency || 'INR')})</option>
                     ))}
                   </select>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount (INR)</label>
-                    <input
-                      type="number"
-                      required
-                      placeholder="4500"
-                      value={newAmount}
-                      onChange={(e) => setNewAmount(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Discount (INR)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="0"
-                      value={newDiscount}
-                      onChange={(e) => setNewDiscount(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Travel Date</label>
-                    <input
-                      type="date"
-                      required
-                      value={newDate}
-                      onChange={(e) => setNewDate(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
-                    />
-                  </div>
-                </div>
+                {(() => {
+                  const selectedNewPkg = packages.find(p => p.name === newPackage)
+                  const newCurrency = selectedNewPkg?.currency || 'INR'
+                  const totalNewGuests = (Math.max(1, parseInt(newAdults, 10) || 1)) + (Math.max(0, parseInt(newChildren, 10) || 0))
+                  return (
+                    <>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount ({newCurrency})</label>
+                          <input
+                            type="number"
+                            required
+                            placeholder="4500"
+                            value={newAmount}
+                            onChange={(e) => setNewAmount(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Discount ({newCurrency})</label>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="0"
+                            value={newDiscount}
+                            onChange={(e) => setNewDiscount(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Travel Date</label>
+                          <input
+                            type="date"
+                            required
+                            value={newDate}
+                            onChange={(e) => setNewDate(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Travellers</label>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                            Total Guests: {totalNewGuests}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Adults</label>
+                            <input
+                              type="number"
+                              min="1"
+                              required
+                              value={newAdults}
+                              onChange={(e) => {
+                                setNewAdults(e.target.value)
+                                if (selectedNewPkg) {
+                                  const nextAdults = Math.max(1, parseInt(e.target.value, 10) || 1)
+                                  const nextChildren = Math.max(0, parseInt(newChildren, 10) || 0)
+                                  setNewAmount(String((selectedNewPkg.basePrice || 0) * (nextAdults + nextChildren)))
+                                }
+                              }}
+                              className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Children</label>
+                            <input
+                              type="number"
+                              min="0"
+                              required
+                              value={newChildren}
+                              onChange={(e) => {
+                                setNewChildren(e.target.value)
+                                if (selectedNewPkg) {
+                                  const nextAdults = Math.max(1, parseInt(newAdults, 10) || 1)
+                                  const nextChildren = Math.max(0, parseInt(e.target.value, 10) || 0)
+                                  setNewAmount(String((selectedNewPkg.basePrice || 0) * (nextAdults + nextChildren)))
+                                }
+                              }}
+                              className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )
+                })()}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -1846,7 +1985,7 @@ export default function BookingsPage({
                     setEditPackage(pkgName)
                     const selectedPkg = packages.find(p => p.name === pkgName)
                     if (selectedPkg) {
-                      const guests = parseInt(editGuests) || 1
+                      const guests = (Math.max(1, parseInt(editAdults, 10) || 1)) + (Math.max(0, parseInt(editChildren, 10) || 0))
                       setEditAmount((selectedPkg.basePrice * guests).toString())
                     }
                   }}
@@ -1854,64 +1993,102 @@ export default function BookingsPage({
                 >
                   <option value="">Select a package...</option>
                   {packages.map(p => (
-                    <option key={p.id} value={p.name}>{p.name} ({p.duration} - ₹{p.basePrice})</option>
+                    <option key={p.id} value={p.name}>{p.name} ({p.duration} - {formatCurrency(p.basePrice, p.currency || 'INR')})</option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount (INR)</label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="4500"
-                    value={editAmount}
-                    onChange={(e) => setEditAmount(e.target.value)}
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Discount (INR)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={editDiscount}
-                    onChange={(e) => setEditDiscount(e.target.value)}
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Guests</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={editGuests}
-                    onChange={(e) => {
-                      setEditGuests(e.target.value)
-                      const selectedPkg = packages.find(p => p.name === editPackage)
-                      if (selectedPkg) {
-                        const guests = parseInt(e.target.value) || 1
-                        setEditAmount((selectedPkg.basePrice * guests).toString())
-                      }
-                    }}
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Departure Date</label>
-                  <input
-                    type="text"
-                    placeholder="DD/MM/YYYY"
-                    required
-                    value={formatDateDisplay(editDate)}
-                    onChange={(e) => setEditDate(parseDateDisplay(e.target.value))}
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                  />
-                </div>
-              </div>
+              {(() => {
+                const selectedEditPkg = packages.find(p => p.name === editPackage)
+                const editCurrency = selectedEditPkg?.currency || editBookingObj?.currency || 'INR'
+                const totalEditGuests = (Math.max(1, parseInt(editAdults, 10) || 1)) + (Math.max(0, parseInt(editChildren, 10) || 0))
+                return (
+                  <>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount ({editCurrency})</label>
+                        <input
+                          type="number"
+                          required
+                          placeholder="4500"
+                          value={editAmount}
+                          onChange={(e) => setEditAmount(e.target.value)}
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Discount ({editCurrency})</label>
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="0"
+                          value={editDiscount}
+                          onChange={(e) => setEditDiscount(e.target.value)}
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Departure Date</label>
+                        <input
+                          type="text"
+                          placeholder="DD/MM/YYYY"
+                          required
+                          value={formatDateDisplay(editDate)}
+                          onChange={(e) => setEditDate(parseDateDisplay(e.target.value))}
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Travellers</label>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                          Total Guests: {totalEditGuests}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Adults</label>
+                          <input
+                            type="number"
+                            min="1"
+                            required
+                            value={editAdults}
+                            onChange={(e) => {
+                              setEditAdults(e.target.value)
+                              if (selectedEditPkg) {
+                                const nextAdults = Math.max(1, parseInt(e.target.value, 10) || 1)
+                                const nextChildren = Math.max(0, parseInt(editChildren, 10) || 0)
+                                setEditAmount((selectedEditPkg.basePrice * (nextAdults + nextChildren)).toString())
+                              }
+                            }}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Children</label>
+                          <input
+                            type="number"
+                            min="0"
+                            required
+                            value={editChildren}
+                            onChange={(e) => {
+                              setEditChildren(e.target.value)
+                              if (selectedEditPkg) {
+                                const nextAdults = Math.max(1, parseInt(editAdults, 10) || 1)
+                                const nextChildren = Math.max(0, parseInt(e.target.value, 10) || 0)
+                                setEditAmount((selectedEditPkg.basePrice * (nextAdults + nextChildren)).toString())
+                              }
+                            }}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
 
               <div>
                 <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Status</label>

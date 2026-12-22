@@ -56,7 +56,8 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
 
   const [destination, setDestination] = useState('')
   const [travelDate, setTravelDate] = useState('')
-  const [guests, setGuests] = useState('2')
+  const [adults, setAdults] = useState('2')
+  const [children, setChildren] = useState('0')
   const [accommodations, setAccommodations] = useState('5-Star Luxury')
   const [notes, setNotes] = useState('')
   const [leadSource, setLeadSource] = useState('Instagram')
@@ -173,6 +174,24 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
 
   const handleCreateEnquiry = async (e) => {
     e.preventDefault()
+
+    if (!destination || !travelDate) {
+      if (addNotification) addNotification('Please enter Destination and Travel Date', 'warning')
+      return
+    }
+
+    const adultsCount = parseInt(adults, 10)
+    const childrenCount = parseInt(children, 10)
+    if (isNaN(adultsCount) || adultsCount < 1) {
+      if (addNotification) addNotification('Adults must be at least 1', 'warning')
+      return
+    }
+    if (isNaN(childrenCount) || childrenCount < 0) {
+      if (addNotification) addNotification('Children cannot be negative', 'warning')
+      return
+    }
+    const totalGuests = adultsCount + childrenCount
+
     let clientName
     let clientEmail
     let clientPhone
@@ -221,9 +240,14 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
         status: 'Inquiry',
         totalSpent: 0,
         tripsCount: 0,
+        travelDestination: destination,
+        travelDate,
+        adults: adultsCount,
+        children: childrenCount,
+        guests: totalGuests,
         nextTrip: travelDate || 'Pending',
         lastContact: new Date().toISOString().split('T')[0],
-        preferences: { accommodations, dietary: 'None' },
+        preferences: { accommodations, dietary: 'None', travelDestination: destination, travelDate, adults: adultsCount, children: childrenCount },
         logs: [
           {
             time: new Date().toISOString().replace('T', ' ').substring(0, 16),
@@ -235,20 +259,17 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       if (setClients) setClients([newClientObj, ...clients])
     }
 
-    if (!destination || !travelDate) {
-      if (addNotification) addNotification('Please enter Destination and Travel Date', 'warning')
-      return
-    }
-
     const payload = {
       name: clientName,
       email: clientEmail,
       phone: clientPhone,
       destination,
       travelDate,
-      guests: parseInt(guests) || 1,
+      guests: totalGuests,
+      adults: adultsCount,
+      children: childrenCount,
       notes,
-      preferences: { accommodations },
+      preferences: { accommodations, adults: adultsCount, children: childrenCount },
       leadSource: leadSource || 'Instagram',
       referralName: leadSource === 'Referral' ? referralName.trim() : null
     }
@@ -271,7 +292,8 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
         setNewClientLocation('')
         setDestination('')
         setTravelDate('')
-        setGuests('2')
+        setAdults('2')
+        setChildren('0')
         setAccommodations('5-Star Luxury')
         setNotes('')
         setLeadSource('Instagram')
@@ -463,27 +485,47 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Travel Date</label>
-                    <input
-                      type="date"
-                      required
-                      value={travelDate}
-                      onChange={(e) => setTravelDate(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                    />
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Travel Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={travelDate}
+                    onChange={(e) => setTravelDate(e.target.value)}
+                    className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">Travellers</label>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                      Total Guests: {(Math.max(1, parseInt(adults, 10) || 1)) + (Math.max(0, parseInt(children, 10) || 0))}
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Guests</label>
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      value={guests}
-                      onChange={(e) => setGuests(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                    />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Adults</label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={adults}
+                        onChange={(e) => setAdults(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Children</label>
+                      <input
+                        type="number"
+                        min="0"
+                        required
+                        value={children}
+                        onChange={(e) => setChildren(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -759,7 +801,23 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                       </td>
                       <td className="px-4 py-3 text-stone-700 font-medium">{enq.destination}</td>
                       <td className="px-4 py-3 text-stone-600">{formatDate(enq.travelDate)}</td>
-                      <td className="px-4 py-3 text-center text-stone-600">{enq.guests}</td>
+                      <td className="px-4 py-3 text-center text-stone-600">
+                        {(() => {
+                          const eAdults = enq.adults ?? enq.preferences?.adults
+                          const eChildren = enq.children ?? enq.preferences?.children
+                          const hasSplit = eAdults !== undefined || eChildren !== undefined
+                          return (
+                            <div>
+                              <span className="font-semibold text-stone-800">{enq.guests}</span>
+                              {hasSplit && (
+                                <span className="block text-[10px] text-stone-400">
+                                  {Number(eAdults ?? enq.guests ?? 1)}A · {Number(eChildren ?? 0)}C
+                                </span>
+                              )}
+                            </div>
+                          )
+                        })()}
+                      </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <select

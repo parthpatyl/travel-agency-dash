@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
-import { validateEmail, validatePhone, validateName, validatePrice } from '../utils/validation'
+import { validateEmail, validatePhone, validateName } from '../utils/validation'
+import { formatCurrency } from '../utils/currency'
 import { DEFAULT_AVATAR_IMAGE } from '../utils/image'
 import OptimizedImage from './OptimizedImage'
 
@@ -141,6 +142,62 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     return str
   }
 
+  const toDateInputValue = (val) => {
+    if (!val || val === 'Pending' || val === 'Not scheduled') return ''
+    if (/^\d{4}-\d{2}-\d{2}/.test(val)) return val.substring(0, 10)
+    const parsed = Date.parse(val)
+    if (!isNaN(parsed)) return new Date(parsed).toISOString().split('T')[0]
+    return ''
+  }
+
+  const getClientTripSummary = (client) => {
+    const clientBookings = bookings.filter(b => b?.client && b.client.toLowerCase() === (client.name || '').toLowerCase())
+    const activeBookings = clientBookings.filter(b => (b.status || '').toLowerCase() !== 'cancelled')
+    const pool = activeBookings.length > 0 ? activeBookings : clientBookings
+    const sortedBookings = [...pool].sort((a, b) => {
+      const ta = Date.parse(a?.date || '')
+      const tb = Date.parse(b?.date || '')
+      if (!isNaN(ta) && !isNaN(tb)) return tb - ta
+      return 0
+    })
+    const latestBooking = sortedBookings[0] || null
+
+    const travelDestination = (
+      client.travelDestination ||
+      client.preferences?.travelDestination ||
+      latestBooking?.package ||
+      ''
+    ).trim()
+
+    const travelDate = (
+      client.travelDate ||
+      client.preferences?.travelDate ||
+      latestBooking?.date ||
+      ''
+    ).trim()
+
+    const explicitAdults = client.adults ?? client.preferences?.adults
+    const explicitChildren = client.children ?? client.preferences?.children
+    const adults = explicitAdults !== undefined && explicitAdults !== null && explicitAdults !== ''
+      ? Math.max(1, parseInt(explicitAdults, 10) || 1)
+      : Math.max(1, parseInt(latestBooking?.adults ?? latestBooking?.guests ?? 1, 10) || 1)
+    const children = explicitChildren !== undefined && explicitChildren !== null && explicitChildren !== ''
+      ? Math.max(0, parseInt(explicitChildren, 10) || 0)
+      : Math.max(0, parseInt(latestBooking?.children ?? 0, 10) || 0)
+    const totalGuests = adults + children
+    const guestBreakdown = `${totalGuests} ${totalGuests === 1 ? 'Guest' : 'Guests'} · ${adults} ${adults === 1 ? 'Adult' : 'Adults'}, ${children} ${children === 1 ? 'Child' : 'Children'}`
+
+    return {
+      travelDestination,
+      travelDate,
+      adults,
+      children,
+      totalGuests,
+      guestBreakdown,
+      clientBookings,
+    }
+  }
+
   const getClientStats = (clientName) => {
     const clientBookings = bookings.filter(b => (b.client || '').toLowerCase() === (clientName || '').toLowerCase())
     const activeBookings = clientBookings.filter(b => (b.status || '').toLowerCase() !== 'cancelled')
@@ -196,6 +253,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const [newAvatar, setNewAvatar] = useState(DEFAULT_AVATAR)
   const [newEmail, setNewEmail] = useState('')
   const [newPhone, setNewPhone] = useState('')
+  const [newTravelDestination, setNewTravelDestination] = useState('')
+  const [newTravelDate, setNewTravelDate] = useState('')
+  const [newAdults, setNewAdults] = useState('1')
+  const [newChildren, setNewChildren] = useState('0')
   const [prefAirline, setPrefAirline] = useState('')
   const [prefSeat, setPrefSeat] = useState('Window')
   const [prefRoom, setPrefRoom] = useState('')
@@ -208,7 +269,6 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const [emergName, setEmergName] = useState('')
   const [emergPhone, setEmergPhone] = useState('')
   const [emergRelation, setEmergRelation] = useState('')
-  const [walletAmt, setWalletAmt] = useState('0')
   const [agentNotes, setAgentNotes] = useState('')
 
   // Edit Client Form States
@@ -216,6 +276,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const [editAvatar, setEditAvatar] = useState('')
   const [editEmail, setEditEmail] = useState('')
   const [editPhone, setEditPhone] = useState('')
+  const [editTravelDestination, setEditTravelDestination] = useState('')
+  const [editTravelDate, setEditTravelDate] = useState('')
+  const [editAdults, setEditAdults] = useState('1')
+  const [editChildren, setEditChildren] = useState('0')
   const [editPrefAirline, setEditPrefAirline] = useState('')
   const [editPrefSeat, setEditPrefSeat] = useState('Window')
   const [editPrefRoom, setEditPrefRoom] = useState('')
@@ -228,7 +292,6 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const [editEmergName, setEditEmergName] = useState('')
   const [editEmergPhone, setEditEmergPhone] = useState('')
   const [editEmergRelation, setEditEmergRelation] = useState('')
-  const [editWalletAmt, setEditWalletAmt] = useState('0')
   const [editAgentNotes, setEditAgentNotes] = useState('')
 
   const handleAvatarUpload = async (e, isEdit = false) => {
@@ -287,9 +350,14 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       showToast(phoneCheck.error)
       return
     }
-    const walletCheck = validatePrice(walletAmt ?? 0, 'Initial travel credit')
-    if (!walletCheck.isValid) {
-      showToast(walletCheck.error)
+    const adultsNum = parseInt(newAdults, 10)
+    if (isNaN(adultsNum) || adultsNum < 1) {
+      showToast('Adults must be at least 1.')
+      return
+    }
+    const childrenNum = parseInt(newChildren, 10)
+    if (isNaN(childrenNum) || childrenNum < 0) {
+      showToast('Children cannot be negative.')
       return
     }
     if (passNo.trim() && !passExp) {
@@ -317,6 +385,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     }
 
     const calculatedStatus = calculatePassportStatus(passExp)
+    const destTrimmed = newTravelDestination.trim()
+    const dateTrimmed = newTravelDate.trim()
 
     const newClientObj = {
       id: `C-${crypto.randomUUID()}`,
@@ -328,11 +398,20 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       ltv: '₹0',
       bookingsCount: 0,
       avatar: newAvatar,
+      travelDestination: destTrimmed,
+      travelDate: dateTrimmed,
+      adults: adultsNum,
+      children: childrenNum,
+      guests: adultsNum + childrenNum,
       preferences: {
         airline: prefAirline || 'Standard Carrier',
         seat: prefSeat,
         room: prefRoom || 'Standard King',
-        dietary: prefDietary
+        dietary: prefDietary,
+        travelDestination: destTrimmed,
+        travelDate: dateTrimmed,
+        adults: adultsNum,
+        children: childrenNum
       },
       passport: {
         number: passNo || 'Pending',
@@ -349,10 +428,9 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
         phone: emergPhone || 'Not Listed',
         relation: emergRelation || 'Not Listed'
       },
-      walletBalance: parseFloat(walletAmt) || 0,
       notes: agentNotes || 'No notes added yet.',
       lastContact: new Date().toISOString().split('T')[0],
-      nextTrip: 'None scheduled',
+      nextTrip: destTrimmed && dateTrimmed ? `${destTrimmed} (${dateTrimmed})` : (destTrimmed || 'None scheduled'),
       logs: [
         { time: new Date().toISOString().replace('T', ' ').substring(0, 16), text: 'System: Client profile initialized' }
       ]
@@ -370,6 +448,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     setNewAvatar(DEFAULT_AVATAR)
     setNewEmail('')
     setNewPhone('')
+    setNewTravelDestination('')
+    setNewTravelDate('')
+    setNewAdults('1')
+    setNewChildren('0')
     setPrefAirline('')
     setPrefSeat('Window')
     setPrefRoom('')
@@ -382,7 +464,6 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     setEmergName('')
     setEmergPhone('')
     setEmergRelation('')
-    setWalletAmt('0')
     setAgentNotes('')
   }
 
@@ -395,6 +476,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     setEditAvatar(client.avatar || '')
     setEditEmail(client.email)
     setEditPhone(client.phone)
+    setEditTravelDestination(client.travelDestination || client.preferences?.travelDestination || '')
+    setEditTravelDate(toDateInputValue(client.travelDate || client.preferences?.travelDate || ''))
+    setEditAdults(String(client.adults ?? client.preferences?.adults ?? 1))
+    setEditChildren(String(client.children ?? client.preferences?.children ?? 0))
     setEditPrefAirline(client.preferences?.airline || '')
     setEditPrefSeat(client.preferences?.seat || 'Window')
     setEditPrefRoom(client.preferences?.room || '')
@@ -407,7 +492,6 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     setEditEmergName(client.emergencyContact?.name || '')
     setEditEmergPhone(client.emergencyContact?.phone || '')
     setEditEmergRelation(client.emergencyContact?.relation || '')
-    setEditWalletAmt(String(client.walletBalance || 0))
     setEditAgentNotes(client.notes || '')
     setShowEditForm(true)
   }
@@ -429,9 +513,14 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       showToast(phoneCheck.error)
       return
     }
-    const walletCheck = validatePrice(editWalletAmt ?? 0, 'Travel wallet credit')
-    if (!walletCheck.isValid) {
-      showToast(walletCheck.error)
+    const adultsNum = parseInt(editAdults, 10)
+    if (isNaN(adultsNum) || adultsNum < 1) {
+      showToast('Adults must be at least 1.')
+      return
+    }
+    const childrenNum = parseInt(editChildren, 10)
+    if (isNaN(childrenNum) || childrenNum < 0) {
+      showToast('Children cannot be negative.')
       return
     }
     if (editPassNo.trim() && !editPassExp) {
@@ -459,6 +548,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     }
 
     const calculatedStatus = calculatePassportStatus(editPassExp)
+    const destTrimmed = editTravelDestination.trim()
+    const dateTrimmed = editTravelDate.trim()
 
     const updated = {
       ...selectedClient,
@@ -466,11 +557,20 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       email: editEmail,
       phone: editPhone,
       avatar: editAvatar,
+      travelDestination: destTrimmed,
+      travelDate: dateTrimmed,
+      adults: adultsNum,
+      children: childrenNum,
+      guests: adultsNum + childrenNum,
       preferences: {
         airline: editPrefAirline || 'Standard Carrier',
         seat: editPrefSeat,
         room: editPrefRoom || 'Standard King',
-        dietary: editPrefDietary
+        dietary: editPrefDietary,
+        travelDestination: destTrimmed,
+        travelDate: dateTrimmed,
+        adults: adultsNum,
+        children: childrenNum
       },
       passport: {
         number: editPassNo || 'Pending',
@@ -487,11 +587,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
         phone: editEmergPhone || 'Not Listed',
         relation: editEmergRelation || 'Not Listed'
       },
-      walletBalance: parseFloat(editWalletAmt) || 0,
       notes: editAgentNotes,
       logs: [
         { time: new Date().toISOString().replace('T', ' ').substring(0, 16), text: 'System: Client profile details updated by agent' },
-        ...selectedClient.logs
+        ...(selectedClient.logs || [])
       ]
     }
 
@@ -648,275 +747,304 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
           </div>
 
           {/* Full-width 2-column workspace */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            {/* Left Column: Contact, Financials, Emergency, Notes */}
-            <div className="space-y-6">
-              {/* Contact Channels */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Contact Channels</span>
-                <div className="flex items-center gap-3 text-xs text-stone-800">
-                  <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  </svg>
-                  <a href={`mailto:${selectedClient.email}`} className="text-amber-700 hover:underline font-semibold">{selectedClient.email}</a>
-                </div>
-                <div className="flex items-center gap-3 text-xs text-stone-800">
-                  <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                  </svg>
-                  <a href={`tel:${selectedClient.phone}`} className="font-semibold hover:underline">{selectedClient.phone}</a>
-                </div>
-                <div className="flex items-center gap-3 text-xs text-stone-800">
-                  <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  </svg>
-                  <span className="font-semibold text-stone-700">{selectedClient.country || 'Global'}</span>
-                </div>
-              </div>
+          {(() => {
+            const detailClient = activeSelectedClient || selectedClient
+            const tripSummary = getClientTripSummary(detailClient)
+            const clientBookings = tripSummary.clientBookings
+            const contactLocation = tripSummary.travelDestination || detailClient.country || 'Global'
+            const displayDestination = tripSummary.travelDestination || 'Not specified'
+            const displayTravelDate = tripSummary.travelDate ? formatDateDisplay(tripSummary.travelDate) : 'Not scheduled'
 
-              {/* Financial Metrics / Wallets */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-4">
-                <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Financial Profile & Wallet</span>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl text-center">
-                    <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Lifetime Value (LTV)</span>
-                    <span className="text-base font-extrabold text-stone-900">{selectedClient.ltv}</span>
-                  </div>
-                  <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl text-center">
-                    <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Travel Wallet</span>
-                    <span className="text-base font-extrabold text-amber-700">₹{Number(selectedClient.walletBalance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                  </div>
-                </div>
-                <div className="flex justify-between items-center text-xs text-stone-600 border-t border-stone-100 pt-3">
-                  <span className="font-semibold">Completed Bookings:</span>
-                  <span className="font-bold text-stone-900">{selectedClient.bookingsCount || 0}</span>
-                </div>
-                <div className="flex justify-between items-center text-xs text-stone-600">
-                  <span className="font-semibold">Last Contact:</span>
-                  <span className="font-medium text-stone-800">{formatDateDisplay(selectedClient.lastContact)}</span>
-                </div>
-              </div>
-
-              {/* Emergency Contact */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Emergency Contact</span>
-                <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/40 text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-stone-400">Full Name:</span>
-                    <span className="font-bold text-stone-800">{selectedClient.emergencyContact?.name || 'Not Listed'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-stone-400">Phone No:</span>
-                    <a href={`tel:${selectedClient.emergencyContact?.phone}`} className="font-semibold text-amber-700 hover:underline">
-                      {selectedClient.emergencyContact?.phone || 'Not Listed'}
-                    </a>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-stone-400">Relationship:</span>
-                    <span className="font-medium text-stone-600">{selectedClient.emergencyContact?.relation || 'Not Listed'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Agent Directives & Notes */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Agent Directives & Notes</span>
-                <div className="p-3.5 bg-amber-50/20 border border-amber-200/50 rounded-xl text-xs text-stone-700 leading-relaxed italic whitespace-pre-wrap">
-                  {selectedClient.notes || 'No operational notes entered.'}
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Preferences, Documents, Bookings & Activity Logs */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Preferences Matrix */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Client Preferences Matrix</h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
-                    <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Pref Airline</span>
-                    <span className="text-xs font-semibold text-stone-800">{selectedClient.preferences?.airline || 'Any'}</span>
-                  </div>
-                  <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
-                    <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Seat Class</span>
-                    <span className="text-xs font-semibold text-stone-800">{selectedClient.preferences?.seat || 'Any'}</span>
-                  </div>
-                  <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
-                    <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Room Pref</span>
-                    <span className="text-xs font-semibold text-stone-800">{selectedClient.preferences?.room || 'Standard King'}</span>
-                  </div>
-                  <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
-                    <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Dietary Details</span>
-                    <span className={`text-xs font-semibold ${selectedClient.preferences?.dietary !== 'None' ? 'text-amber-700' : 'text-stone-800'}`}>
-                      {selectedClient.preferences?.dietary || 'None'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Compliance Documents Vault */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Compliance Documents Vault</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/30 flex justify-between items-center">
-                    <div>
-                      <span className="text-[9px] text-stone-400 font-bold uppercase block">Passport Scans</span>
-                      <span className="text-xs font-semibold text-stone-800">No: {selectedClient.passport.number}</span>
-                      <span className="text-[10px] text-stone-500 block">Expires: {formatDateDisplay(selectedClient.passport.expires)}</span>
-                    </div>
-                    <span className={`px-2.5 py-1 text-[9px] font-bold rounded-lg border ${
-                      selectedClient.passport.status === 'Expiring Soon'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
-                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    }`}>
-                      {selectedClient.passport.status || 'Valid'}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/30 flex justify-between items-center">
-                    <div>
-                      <span className="text-[9px] text-stone-400 font-bold uppercase block">Visa Clearances</span>
-                      <span className="text-xs font-semibold text-stone-800">Class: {selectedClient.visa?.class || 'Tourist'}</span>
-                      <span className="text-[10px] text-stone-500 block">Country: {selectedClient.visa?.country || 'Pending'}</span>
-                      <span className="text-[10px] text-stone-500 block">Expires: {formatDateDisplay(selectedClient.visa?.expires) || 'Pending'}</span>
-                    </div>
-                    <span className="px-2.5 py-1 text-[9px] font-bold rounded-lg border bg-stone-100 text-stone-700 border-stone-200">
-                      Standard
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Associated Bookings for this Client */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex justify-between items-center">
-                  <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Client Trips & Bookings</h4>
-                  <span className="text-[11px] font-bold text-stone-500">
-                    {bookings.filter(b => b?.client && b.client.toLowerCase() === (selectedClient.name || '').toLowerCase()).length} records
-                  </span>
-                </div>
-                {bookings.filter(b => b?.client && b.client.toLowerCase() === (selectedClient.name || '').toLowerCase()).length === 0 ? (
-                  <p className="text-xs text-stone-400 py-3 italic">No bookings recorded for this client yet.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-stone-100 text-stone-400 text-left">
-                          <th className="py-2 pr-3 font-bold uppercase text-[9px]">ID</th>
-                          <th className="py-2 px-3 font-bold uppercase text-[9px]">Package</th>
-                          <th className="py-2 px-3 font-bold uppercase text-[9px]">Departure</th>
-                          <th className="py-2 px-3 font-bold uppercase text-[9px]">Amount</th>
-                          <th className="py-2 pl-3 font-bold uppercase text-[9px]">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-stone-100">
-                        {bookings.filter(b => b?.client && b.client.toLowerCase() === (selectedClient.name || '').toLowerCase()).map(bk => (
-                          <tr key={bk.id} className="hover:bg-stone-50/60">
-                            <td className="py-2.5 pr-3 font-mono text-[10px] text-stone-500 font-semibold">{bk.id}</td>
-                            <td className="py-2.5 px-3 font-semibold text-stone-800">{bk.package}</td>
-                            <td className="py-2.5 px-3 text-stone-600">{bk.date}</td>
-                            <td className="py-2.5 px-3 font-bold text-stone-900">₹{Number(bk.amount || 0).toLocaleString('en-IN')}</td>
-                            <td className="py-2.5 pl-3">
-                              <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                                bk.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
-                              }`}>
-                                {bk.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Activity Timeline */}
-              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-4">
-                <div className="flex justify-between items-center border-b border-stone-100 pb-3">
-                  <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Activity Notes & CRM Log</h4>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogClient(selectedClient)
-                      setLogText('')
-                    }}
-                    className="text-xs font-bold text-amber-700 hover:text-amber-600 px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 flex items-center gap-1 cursor-pointer transition-all hover:scale-105"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                    </svg>
-                    Add Log Note
-                  </button>
-                </div>
-                
-                <div className="max-h-96 overflow-y-auto pr-1 space-y-1">
-                  {selectedClient.logs.map((log, index) => {
-                    const isSystem = log.text.includes('System:') || log.text.includes('initialized')
-                    const isBooking = log.text.includes('Booking') || log.text.includes('BK-')
-                    const isUpdate = log.text.includes('updated') || log.text.includes('details') || log.text.includes('details updated')
-                    
-                    let iconBg = 'bg-stone-100 text-stone-600 border-stone-200'
-                    let iconSvg = (
-                      <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                {/* Left Column: Contact Channels, Financial Summary, Emergency Contact, Agent Directives */}
+                <div className="space-y-6">
+                  {/* Contact Channels */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Contact Channels</span>
+                    <div className="flex items-center gap-3 text-xs text-stone-800">
+                      <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                       </svg>
-                    )
+                      <a href={`mailto:${detailClient.email}`} className="text-amber-700 hover:underline font-semibold">{detailClient.email}</a>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-stone-800">
+                      <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                      </svg>
+                      <a href={`tel:${detailClient.phone}`} className="font-semibold hover:underline">{detailClient.phone}</a>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-stone-800">
+                      <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      </svg>
+                      <span className="font-semibold text-stone-700">{contactLocation}</span>
+                    </div>
+                  </div>
 
-                    if (isSystem) {
-                      iconBg = 'bg-blue-50 text-blue-600 border-blue-200/60'
-                      iconSvg = (
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                      )
-                    } else if (isBooking) {
-                      iconBg = 'bg-emerald-50 text-emerald-600 border-emerald-200/60'
-                      iconSvg = (
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                      )
-                    } else if (isUpdate) {
-                      iconBg = 'bg-amber-50 text-amber-600 border-amber-200/60'
-                      iconSvg = (
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                        </svg>
-                      )
-                    }
+                  {/* Financial Summary */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-4">
+                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Financial Summary</span>
+                    <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl text-center">
+                      <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Lifetime Value (LTV)</span>
+                      <span className="text-base font-extrabold text-stone-900">{detailClient.ltv}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs text-stone-600 border-t border-stone-100 pt-3">
+                      <span className="font-semibold">Completed Bookings:</span>
+                      <span className="font-bold text-stone-900">{detailClient.bookingsCount || 0}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs text-stone-600">
+                      <span className="font-semibold">Last Contact:</span>
+                      <span className="font-medium text-stone-800">{formatDateDisplay(detailClient.lastContact)}</span>
+                    </div>
+                  </div>
 
-                    return (
-                      <div key={index} className="relative pl-7 pb-4 last:pb-1">
-                        {index < (selectedClient.logs || []).length - 1 && (
-                          <span className="absolute left-[11px] top-6 bottom-0 w-0.5 bg-stone-200/50"></span>
-                        )}
-                        <span className={`absolute left-0 top-1 w-6 h-6 rounded-full border flex items-center justify-center shadow-sm ${iconBg}`}>
-                          {iconSvg}
-                        </span>
-                        
-                        <div className="bg-[#FAF9F5]/45 border border-stone-200/40 rounded-xl p-2.5 ml-1 space-y-1 hover:bg-[#FAF9F5]/80 transition-all">
-                          <div className="flex justify-between items-center">
-                            <span className="text-[9px] text-stone-400 font-bold">{formatDateDisplay(log.time)}</span>
-                            <span className={`text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${
-                              isSystem ? 'bg-blue-50/50 text-blue-600 border-blue-100' :
-                              isBooking ? 'bg-emerald-50/50 text-emerald-600 border-emerald-100' :
-                              isUpdate ? 'bg-amber-50/50 text-amber-600 border-amber-100' :
-                              'bg-stone-50 text-stone-550 border-stone-100'
-                            }`}>
-                              {isSystem ? 'System' : isBooking ? 'Booking' : isUpdate ? 'Update' : 'Note'}
-                            </span>
-                          </div>
-                          <p className="text-stone-700 text-[11px] leading-relaxed font-semibold">{log.text}</p>
-                        </div>
+                  {/* Emergency Contact */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Emergency Contact</span>
+                    <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/40 text-xs space-y-2">
+                      <div className="flex justify-between">
+                        <span className="text-stone-400">Full Name:</span>
+                        <span className="font-bold text-stone-800">{detailClient.emergencyContact?.name || 'Not Listed'}</span>
                       </div>
-                    )
-                  })}
+                      <div className="flex justify-between">
+                        <span className="text-stone-400">Phone No:</span>
+                        <a href={`tel:${detailClient.emergencyContact?.phone}`} className="font-semibold text-amber-700 hover:underline">
+                          {detailClient.emergencyContact?.phone || 'Not Listed'}
+                        </a>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-stone-400">Relationship:</span>
+                        <span className="font-medium text-stone-600">{detailClient.emergencyContact?.relation || 'Not Listed'}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Agent Directives & Notes */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Agent Directives & Notes</span>
+                    <div className="p-3.5 bg-amber-50/20 border border-amber-200/50 rounded-xl text-xs text-stone-700 leading-relaxed italic whitespace-pre-wrap">
+                      {detailClient.notes || 'No operational notes entered.'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Trip & Traveller Overview, Bookings, Preferences, Documents & Activity Logs */}
+                <div className="lg:col-span-2 space-y-6">
+                  {/* Prominent Trip & Traveller Overview */}
+                  <div className="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Trip &amp; Traveller Overview</h4>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                        {tripSummary.guestBreakdown}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">No. of Guests</span>
+                        <span className="text-xs font-bold text-stone-900 block">{tripSummary.guestBreakdown}</span>
+                      </div>
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Travel Destination</span>
+                        <span className="text-xs font-bold text-stone-900 block">{displayDestination}</span>
+                      </div>
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Travel Date</span>
+                        <span className="text-xs font-bold text-stone-900 block">{displayTravelDate}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Associated Bookings for this Client */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Client Trips & Bookings</h4>
+                      <span className="text-[11px] font-bold text-stone-500">
+                        {clientBookings.length} records
+                      </span>
+                    </div>
+                    {clientBookings.length === 0 ? (
+                      <p className="text-xs text-stone-400 py-3 italic">No bookings recorded for this client yet.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="border-b border-stone-100 text-stone-400 text-left">
+                              <th className="py-2 pr-3 font-bold uppercase text-[9px]">ID</th>
+                              <th className="py-2 px-3 font-bold uppercase text-[9px]">Package</th>
+                              <th className="py-2 px-3 font-bold uppercase text-[9px]">Departure</th>
+                              <th className="py-2 px-3 font-bold uppercase text-[9px]">Amount</th>
+                              <th className="py-2 pl-3 font-bold uppercase text-[9px]">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-stone-100">
+                            {clientBookings.map(bk => (
+                              <tr key={bk.id} className="hover:bg-stone-50/60">
+                                <td className="py-2.5 pr-3 font-mono text-[10px] text-stone-500 font-semibold">{bk.id}</td>
+                                <td className="py-2.5 px-3 font-semibold text-stone-800">{bk.package}</td>
+                                <td className="py-2.5 px-3 text-stone-600">{bk.date}</td>
+                                <td className="py-2.5 px-3 font-bold text-stone-900">{formatCurrency(bk.amount || 0, bk.currency || 'INR')}</td>
+                                <td className="py-2.5 pl-3">
+                                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                    bk.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  }`}>
+                                    {bk.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preferences Matrix */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Client Preferences Matrix</h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Pref Airline</span>
+                        <span className="text-xs font-semibold text-stone-800">{detailClient.preferences?.airline || 'Any'}</span>
+                      </div>
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Seat Class</span>
+                        <span className="text-xs font-semibold text-stone-800">{detailClient.preferences?.seat || 'Any'}</span>
+                      </div>
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Room Pref</span>
+                        <span className="text-xs font-semibold text-stone-800">{detailClient.preferences?.room || 'Standard King'}</span>
+                      </div>
+                      <div className="bg-[#FAF9F5] border border-stone-200/60 p-3 rounded-xl">
+                        <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Dietary Details</span>
+                        <span className={`text-xs font-semibold ${detailClient.preferences?.dietary !== 'None' ? 'text-amber-700' : 'text-stone-800'}`}>
+                          {detailClient.preferences?.dietary || 'None'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Compliance Documents Vault */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+                    <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Compliance Documents Vault</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/30 flex justify-between items-center">
+                        <div>
+                          <span className="text-[9px] text-stone-400 font-bold uppercase block">Passport Scans</span>
+                          <span className="text-xs font-semibold text-stone-800">No: {detailClient.passport?.number || 'Pending'}</span>
+                          <span className="text-[10px] text-stone-500 block">Expires: {formatDateDisplay(detailClient.passport?.expires)}</span>
+                        </div>
+                        <span className={`px-2.5 py-1 text-[9px] font-bold rounded-lg border ${
+                          detailClient.passport?.status === 'Expiring Soon'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}>
+                          {detailClient.passport?.status || 'Valid'}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/30 flex justify-between items-center">
+                        <div>
+                          <span className="text-[9px] text-stone-400 font-bold uppercase block">Visa Clearances</span>
+                          <span className="text-xs font-semibold text-stone-800">Class: {detailClient.visa?.class || 'Tourist'}</span>
+                          <span className="text-[10px] text-stone-500 block">Country: {detailClient.visa?.country || 'Pending'}</span>
+                          <span className="text-[10px] text-stone-500 block">Expires: {formatDateDisplay(detailClient.visa?.expires) || 'Pending'}</span>
+                        </div>
+                        <span className="px-2.5 py-1 text-[9px] font-bold rounded-lg border bg-stone-100 text-stone-700 border-stone-200">
+                          Standard
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Activity Timeline */}
+                  <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-4">
+                    <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+                      <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider">Activity Notes & CRM Log</h4>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLogClient(selectedClient)
+                          setLogText('')
+                        }}
+                        className="text-xs font-bold text-amber-700 hover:text-amber-600 px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 flex items-center gap-1 cursor-pointer transition-all hover:scale-105"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        Add Log Note
+                      </button>
+                    </div>
+                    
+                    <div className="max-h-96 overflow-y-auto pr-1 space-y-1">
+                      {(detailClient.logs || []).map((log, index) => {
+                        const isSystem = log.text.includes('System:') || log.text.includes('initialized')
+                        const isBooking = log.text.includes('Booking') || log.text.includes('BK-')
+                        const isUpdate = log.text.includes('updated') || log.text.includes('details') || log.text.includes('details updated')
+                        
+                        let iconBg = 'bg-stone-100 text-stone-600 border-stone-200'
+                        let iconSvg = (
+                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                          </svg>
+                        )
+
+                        if (isSystem) {
+                          iconBg = 'bg-blue-50 text-blue-600 border-blue-200/60'
+                          iconSvg = (
+                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                          )
+                        } else if (isBooking) {
+                          iconBg = 'bg-emerald-50 text-emerald-600 border-emerald-200/60'
+                          iconSvg = (
+                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                          )
+                        } else if (isUpdate) {
+                          iconBg = 'bg-amber-50 text-amber-600 border-amber-200/60'
+                          iconSvg = (
+                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                          )
+                        }
+
+                        return (
+                          <div key={index} className="relative pl-7 pb-4 last:pb-1">
+                            {index < (detailClient.logs || []).length - 1 && (
+                              <span className="absolute left-[11px] top-6 bottom-0 w-0.5 bg-stone-200/50"></span>
+                            )}
+                            <span className={`absolute left-0 top-1 w-6 h-6 rounded-full border flex items-center justify-center shadow-sm ${iconBg}`}>
+                              {iconSvg}
+                            </span>
+                            
+                            <div className="bg-[#FAF9F5]/45 border border-stone-200/40 rounded-xl p-2.5 ml-1 space-y-1 hover:bg-[#FAF9F5]/80 transition-all">
+                              <div className="flex justify-between items-center">
+                                <span className="text-[9px] text-stone-400 font-bold">{formatDateDisplay(log.time)}</span>
+                                <span className={`text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                                  isSystem ? 'bg-blue-50/50 text-blue-600 border-blue-100' :
+                                  isBooking ? 'bg-emerald-50/50 text-emerald-600 border-emerald-100' :
+                                  isUpdate ? 'bg-amber-50/50 text-amber-600 border-amber-100' :
+                                  'bg-stone-50 text-stone-550 border-stone-100'
+                                }`}>
+                                  {isSystem ? 'System' : isBooking ? 'Booking' : isUpdate ? 'Update' : 'Note'}
+                                </span>
+                              </div>
+                              <p className="text-stone-700 text-[11px] leading-relaxed font-semibold">{log.text}</p>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            )
+          })()}
         </div>
       ) : (
         /* PROFILES LIST & SEARCH (FULL WIDTH) */
@@ -962,19 +1090,44 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                   </div>
                 </div>
 
-                {/* Last Contact and Next Trip block */}
-                <div className="mt-3.5 space-y-1.5 text-[11px] text-stone-600 border-t border-stone-100/60 pt-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-stone-400 font-semibold">Last Contact:</span>
-                    <span className="font-semibold text-stone-800">{formatDateDisplay(client.lastContact)}</span>
-                  </div>
-                  <div className="flex justify-between items-start gap-2">
-                    <span className="text-stone-400 font-semibold shrink-0">Next Trip:</span>
-                    <span className="font-medium text-stone-800 truncate max-w-[150px]" title={client.nextTrip}>
-                      {client.nextTrip || 'None scheduled'}
-                    </span>
-                  </div>
-                </div>
+                {/* Last Contact, Trip & Travellers block */}
+                {(() => {
+                  const cardTrip = getClientTripSummary(client)
+                  return (
+                    <div className="mt-3.5 space-y-1.5 text-[11px] text-stone-600 border-t border-stone-100/60 pt-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-stone-400 font-semibold">Last Contact:</span>
+                        <span className="font-semibold text-stone-800">{formatDateDisplay(client.lastContact)}</span>
+                      </div>
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="text-stone-400 font-semibold shrink-0">Next Trip:</span>
+                        <span className="font-medium text-stone-800 truncate max-w-[150px]" title={client.nextTrip}>
+                          {client.nextTrip || 'None scheduled'}
+                        </span>
+                      </div>
+                      {cardTrip.travelDestination && (
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="text-stone-400 font-semibold shrink-0">Destination:</span>
+                          <span className="font-medium text-stone-800 truncate max-w-[150px]" title={cardTrip.travelDestination}>
+                            {cardTrip.travelDestination}
+                          </span>
+                        </div>
+                      )}
+                      {cardTrip.travelDate && (
+                        <div className="flex justify-between items-center gap-2">
+                          <span className="text-stone-400 font-semibold shrink-0">Travel Date:</span>
+                          <span className="font-medium text-stone-800">{formatDateDisplay(cardTrip.travelDate)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-stone-400 font-semibold shrink-0">Travellers:</span>
+                        <span className="font-semibold text-amber-800">
+                          {cardTrip.adults} {cardTrip.adults === 1 ? 'Adult' : 'Adults'}, {cardTrip.children} {cardTrip.children === 1 ? 'Child' : 'Children'}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {/* Bottom summaries with LTV */}
                 <div className="grid grid-cols-3 gap-2 border-t border-stone-100 mt-3 pt-3 text-center">
@@ -1125,29 +1278,70 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                      Phone Number <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="e.g. +44 7946 0912"
-                      value={newPhone}
-                      onChange={(e) => setNewPhone(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                    />
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                    Phone Number <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="e.g. +44 7946 0912"
+                    value={newPhone}
+                    onChange={(e) => setNewPhone(e.target.value)}
+                    className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
+                  />
+                </div>
+
+                {/* Trip & Traveller Details Section */}
+                <div className="border-t border-stone-100 pt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">Trip &amp; Traveller Details</h4>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                      Total Guests: {(Math.max(1, parseInt(newAdults, 10) || 1)) + (Math.max(0, parseInt(newChildren, 10) || 0))}
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Initial Travel Credit (₹)</label>
-                    <input
-                      type="number"
-                      placeholder="e.g. 450"
-                      value={walletAmt}
-                      onChange={(e) => setWalletAmt(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Travel Destination</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Kenya / Masai Mara"
+                        value={newTravelDestination}
+                        onChange={(e) => setNewTravelDestination(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Travel Date</label>
+                      <input
+                        type="date"
+                        value={newTravelDate}
+                        onChange={(e) => setNewTravelDate(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Adults</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={newAdults}
+                        onChange={(e) => setNewAdults(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Children</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newChildren}
+                        onChange={(e) => setNewChildren(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1420,27 +1614,68 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Contact Phone <span className="text-rose-500">*</span></label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="e.g. +1 (555) 012-3456"
-                    value={editPhone}
-                    onChange={(e) => setEditPhone(e.target.value)}
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                  />
+              <div>
+                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Contact Phone <span className="text-rose-500">*</span></label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="e.g. +1 (555) 012-3456"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                />
+              </div>
+
+              {/* Trip & Traveller Details Section */}
+              <div className="border-t border-stone-100 pt-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-stone-900">Trip &amp; Traveller Details</h4>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    Total Guests: {(Math.max(1, parseInt(editAdults, 10) || 1)) + (Math.max(0, parseInt(editChildren, 10) || 0))}
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Travel Wallet Credit (₹)</label>
-                  <input
-                    type="number"
-                    placeholder="e.g. 450"
-                    value={editWalletAmt}
-                    onChange={(e) => setEditWalletAmt(e.target.value)}
-                    className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Travel Destination</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Kenya / Masai Mara"
+                      value={editTravelDestination}
+                      onChange={(e) => setEditTravelDestination(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Travel Date</label>
+                    <input
+                      type="date"
+                      value={editTravelDate}
+                      onChange={(e) => setEditTravelDate(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Adults</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={editAdults}
+                      onChange={(e) => setEditAdults(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Children</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={editChildren}
+                      onChange={(e) => setEditChildren(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 

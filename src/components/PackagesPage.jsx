@@ -7,6 +7,7 @@ import GoogleSerpPreview from './GoogleSerpPreview'
 import { SmartMarkdown } from '../utils/markdownUtils'
 import { formatTravelMarkdown, flattenBulletedItems } from '../utils/markdownHelpers'
 import { validatePrice, validateInteger } from '../utils/validation'
+import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import OptimizedImage from './OptimizedImage'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
@@ -23,14 +24,6 @@ const ShipIcon = ({ className = "w-4 h-4" }) => (
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
-const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
-
-const CURRENCY_META = {
-  INR: { symbol: '₹', locale: 'en-IN', label: 'INR (₹)' },
-  USD: { symbol: '$', locale: 'en-US', label: 'USD ($)' },
-  EUR: { symbol: '€', locale: 'de-DE', label: 'EUR (€)' },
-}
-
 function formatZeroPaddedDuration(days, nights) {
   const d = Math.max(1, parseInt(days, 10) || 1)
   const n = nights !== undefined && nights !== '' && !isNaN(parseInt(nights, 10))
@@ -39,13 +32,7 @@ function formatZeroPaddedDuration(days, nights) {
   return `${String(d).padStart(2, '0')} Days / ${String(n).padStart(2, '0')} Nights`
 }
 
-function formatCurrencyAmount(amount, currency = 'INR') {
-  const meta = CURRENCY_META[currency] || CURRENCY_META.INR
-  const num = Number(amount) || 0
-  return `${meta.symbol}${num.toLocaleString(meta.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-export default function PackagesPage({ packages, setPackages, groupDepartures = [], setGroupDepartures, settings, addNotification, onBookForPackage, user, token, initialSelectedPackageId, onSelectPackage }) {
+export default function PackagesPage({ packages, setPackages, groupDepartures = [], setGroupDepartures, settings, addNotification, onBookForPackage, user, token, initialSelectedPackageId, onSelectPackage, onManagePackageDates }) {
   const [selectedPackage, setSelectedPackage] = useState(null)
   const [filterRegion, setFilterRegion] = useState('All')
   const [filterCategory, setFilterCategory] = useState('All')
@@ -371,14 +358,22 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     }
   }
 
+  const getScheduledDeparturesCount = (pkgId) =>
+    (groupDepartures || []).filter(
+      d => String(d.packageId) === String(pkgId) && (!d.status || d.status === 'scheduled' || d.status === 'confirmed')
+    ).length
+
   // Calculates Margin metrics
+  const selectedCalcPackage = calcPackageId ? packages.find(p => String(p.id) === String(calcPackageId)) : null
+  const calcCurrency = selectedCalcPackage?.currency || 'INR'
+  const calcCurrencySymbol = getCurrencySymbol(calcCurrency)
   const cost = parseFloat(calcCost) || 0
   const markupPercent = parseFloat(calcMarkup) || 0
-  const profitINR = parseFloat(calcProfit) || 0
+  const profitAmount = parseFloat(calcProfit) || 0
   const splitPercent = parseFloat(calcSplit) || 0
 
   const retailPrice = calcLastEdited === 'profit'
-    ? cost + profitINR
+    ? cost + profitAmount
     : cost * (1 + markupPercent / 100)
   const totalMargin = retailPrice - cost
   const marginPercent = retailPrice > 0 ? (totalMargin / retailPrice) * 100 : 0
@@ -732,6 +727,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
           const batchSlots = parseInt(range.slotsTotal, 10) || savedPkg.slots?.total || parseInt(pkgSlots, 10) || 15
           const depPayload = {
             packageId: savedPkg.id,
+            packageCurrency: savedPkg.currency || pkgCurrency || 'INR',
             title: validRanges.length > 1
               ? `${savedPkg.name} — Batch ${idx + 1}`
               : `${savedPkg.name} Scheduled Departure`,
@@ -1085,10 +1081,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         </button>
                       </div>
                       <div className="flex items-center gap-1.5 text-stone-400 bg-stone-50 px-2 py-1 rounded border border-stone-100/60">
-                        <span className="text-xs font-bold text-stone-800 mr-0.5">₹{pkg.basePrice.toLocaleString('en-IN')}</span>
-                        {pkg.usdBasePrice != null && (
-                          <span className="text-[9px] text-stone-500 font-medium mr-0.5">{formatUSD(pkg.usdBasePrice)}</span>
-                        )}
+                        <span className="text-xs font-bold text-stone-800 mr-0.5">{formatCurrency(pkg.basePrice, pkg.currency)}</span>
                         {pkg.costPrice > 0 && (
                           <span className="text-[9px] text-emerald-600 font-bold ml-0.5">
                             +{Math.round((pkg.basePrice - pkg.costPrice) / pkg.costPrice * 100)}%
@@ -1231,7 +1224,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 >
                   <option value="">-- Choose Package --</option>
                   {packages.map(p => (
-                    <option key={p.id} value={p.id}>{p.name} (₹{p.basePrice.toLocaleString('en-IN')})</option>
+                    <option key={p.id} value={p.id}>{p.name} ({formatCurrency(p.basePrice, p.currency)})</option>
                   ))}
                 </select>
               </div>
@@ -1239,7 +1232,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 border-b border-stone-100 pb-4">
               <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Supplier Cost (INR)</label>
+                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Supplier Cost ({calcCurrency} {calcCurrencySymbol})</label>
                 <input
                   type="number"
                   value={calcCost}
@@ -1247,7 +1240,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     setCalcCost(e.target.value)
                     if (calcLastEdited === 'profit') {
                       const newCost = parseFloat(e.target.value) || 0
-                      setCalcMarkup(newCost > 0 ? ((profitINR / newCost) * 100).toFixed(2) : '0')
+                      setCalcMarkup(newCost > 0 ? ((profitAmount / newCost) * 100).toFixed(2) : '0')
                     } else {
                       const newCost = parseFloat(e.target.value) || 0
                       setCalcProfit((newCost * (markupPercent / 100)).toFixed(2))
@@ -1273,7 +1266,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Desired Profit (INR)</label>
+                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Desired Profit ({calcCurrency} {calcCurrencySymbol})</label>
                 <input
                   type="number"
                   value={calcProfit}
@@ -1300,25 +1293,22 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-center">
               <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/40">
                 <span className="text-[9px] font-bold text-stone-400 block uppercase mb-1">Retail Price</span>
-                <span className="text-sm font-extrabold text-stone-900">₹{retailPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                {calcPackageId && packages.find(p => p.id === calcPackageId)?.usdBasePrice != null && (
-                  <span className="text-[9px] text-stone-500 block mt-0.5">{formatUSD(packages.find(p => p.id === calcPackageId).usdBasePrice)}</span>
-                )}
+                <span className="text-sm font-extrabold text-stone-900">{formatCurrency(retailPrice, calcCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
               <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/40">
                 <span className="text-[9px] font-bold text-stone-400 block uppercase mb-1">Total Margin</span>
                 <div className="flex flex-col items-center">
-                  <span className="text-sm font-extrabold text-amber-700">₹{totalMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span className="text-sm font-extrabold text-amber-700">{formatCurrency(totalMargin, calcCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   <span className="text-[9px] text-stone-500 font-bold mt-0.5">{marginPercent.toFixed(1)}% of retail</span>
                 </div>
               </div>
               <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/40">
                 <span className="text-[9px] font-bold text-stone-400 block uppercase mb-1">Agent Yield</span>
-                <span className="text-sm font-extrabold text-stone-800">₹{agentCommission.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="text-sm font-extrabold text-stone-800">{formatCurrency(agentCommission, calcCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
               <div className="bg-amber-600/5 p-3 rounded-xl border border-amber-600/10">
                 <span className="text-[9px] font-bold text-amber-700 block uppercase mb-1">Agency Net</span>
-                <span className="text-sm font-extrabold text-amber-800">₹{agencyRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="text-sm font-extrabold text-amber-800">{formatCurrency(agencyRevenue, calcCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
             {/* Margin Warning */}
@@ -1368,7 +1358,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 <div>
                   <h3 className="text-sm font-bold text-stone-900 tracking-tight">{selectedPackage.name}</h3>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <span className="text-[10px] text-stone-400 font-semibold">{selectedPackage.duration} Plan</span>
+                    <span className="text-[11px] font-extrabold text-stone-800">{formatCurrency(selectedPackage.basePrice, selectedPackage.currency)}</span>
+                    <span className="text-[10px] text-stone-400 font-semibold">· {selectedPackage.duration} Plan</span>
                     {selectedPackage.isBespoke && (
                       <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200/60">Bespoke</span>
                     )}
@@ -1413,6 +1404,27 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   )}
                 </div>
               </div>
+              {/* Shortcut to Manage Departure Dates */}
+              {(() => {
+                const depCount = getScheduledDeparturesCount(selectedPackage.id)
+                return (
+                  <button
+                    type="button"
+                    onClick={() => onManagePackageDates && onManagePackageDates(selectedPackage.id)}
+                    className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span>📅</span>
+                      <span>Manage Departure Dates →</span>
+                    </span>
+                    {depCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-extrabold">
+                        {depCount} scheduled
+                      </span>
+                    )}
+                  </button>
+                )
+              })()}
               {/* Sidebar Sub-Tab Bar */}
               <div className="flex border border-stone-200 bg-stone-100/70 rounded-xl p-1 gap-1">
                 <button
@@ -1970,7 +1982,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       return (
                         <div className="flex items-center justify-between p-2.5 bg-[#FAF9F5] border border-stone-200/60 rounded-lg">
                           <span className="text-[11px] text-stone-600 font-semibold">
-                            Margin: <span className="text-amber-700 font-bold">{formatCurrencyAmount(marginAmt, pkgCurrency)}</span>
+                            Margin: <span className="text-amber-700 font-bold">{formatCurrency(marginAmt, pkgCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             {cost > 0 && <span className="text-stone-400 ml-1">({marginPct.toFixed(1)}% over cost)</span>}
                           </span>
                           <button
@@ -2897,7 +2909,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         return (
                           <div className="flex items-center justify-between p-2.5 bg-[#FAF9F5] border border-stone-200/60 rounded-lg">
                             <span className="text-[11px] text-stone-600 font-semibold">
-                              Margin: <span className="text-amber-700 font-bold">{formatCurrencyAmount(marginAmt, editPkgCurrency)}</span>
+                              Margin: <span className="text-amber-700 font-bold">{formatCurrency(marginAmt, editPkgCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                               {cost > 0 && <span className="text-stone-400 ml-1">({marginPct.toFixed(1)}% over cost)</span>}
                             </span>
                             <button
@@ -2975,6 +2987,39 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           </div>
                         </div>
                       </div>
+
+                      {/* Shortcut to Manage Departure Dates */}
+                      {selectedPackage && (() => {
+                        const depCount = getScheduledDeparturesCount(selectedPackage.id)
+                        return (
+                          <div className="flex items-center justify-between gap-3 p-3 bg-amber-50/60 border border-amber-200/70 rounded-xl">
+                            <div>
+                              <span className="text-xs font-bold text-stone-800 block">Scheduled Group Departures</span>
+                              <span className="text-[10px] text-stone-500">
+                                {depCount > 0
+                                  ? `${depCount} scheduled departure${depCount === 1 ? '' : 's'} linked to this package`
+                                  : 'Add or manage fixed departure dates and slot capacity'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowEditPackageForm(false)
+                                setEditFormTab('basic')
+                                if (onManagePackageDates) onManagePackageDates(selectedPackage.id)
+                              }}
+                              className="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
+                            >
+                              <span>Manage Departure Dates →</span>
+                              {depCount > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold">
+                                  {depCount}
+                                </span>
+                              )}
+                            </button>
+                          </div>
+                        )
+                      })()}
 
                       {/* Destination / Weather City */}
                       <div>

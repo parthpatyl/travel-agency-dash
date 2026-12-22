@@ -4,6 +4,7 @@ import Markdown from 'react-markdown'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validatePrice, validateInteger, validateNumber } from '../utils/validation'
+import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 
 const API_URL_DEFAULT = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -30,7 +31,7 @@ function calculateEndDate(startDate, durationDays) {
   return `${ry}-${rm}-${rd}`
 }
 
-export default function GroupDeparturesPage({ groupDepartures, setGroupDepartures, packages = [], setPackages, addNotification, user }) {
+export default function GroupDeparturesPage({ groupDepartures, setGroupDepartures, packages = [], setPackages, addNotification, user, initialPackageFilter = null, onClearPackageFilter }) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [formTab, setFormTab] = useState('details')
@@ -72,6 +73,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
   const [newPkgName, setNewPkgName] = useState('')
   const [newPkgDuration, setNewPkgDuration] = useState('5')
   const [newPkgPrice, setNewPkgPrice] = useState('3000')
+  const [newPkgCurrency, setNewPkgCurrency] = useState('INR')
   const [newPkgRegion, setNewPkgRegion] = useState('Asia')
   const [newPkgCategory, setNewPkgCategory] = useState('standard') // eslint-disable-line no-unused-vars
   const [newPkgDescription, setNewPkgDescription] = useState('')
@@ -169,7 +171,9 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
       if (addNotification) addNotification('You do not have permission to manage group departures', 'error')
       return
     }
-    const initialPkg = activePackages[0]
+    const initialPkg = (initialPackageFilter
+      ? activePackages.find(p => String(p.id) === String(initialPackageFilter))
+      : null) || activePackages[0]
     const initialItinerary = initialPkg?.itinerary ? [...initialPkg.itinerary] : []
     setForm({
       packageId: initialPkg?.id || '',
@@ -195,6 +199,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
     setItineraryDayTitle('')
     setItineraryDayDesc('')
     setPkgMode('existing')
+    setNewPkgCurrency('INR')
     setShowForm(true)
   }
 
@@ -267,6 +272,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
         id: activePackageId,
         name: newPkgName.trim(),
         duration: `${newPkgDuration} Days`,
+        currency: newPkgCurrency || 'INR',
         basePrice: parseFloat(newPkgPrice) || 0,
         region: newPkgRegion,
         category: newPkgCategory,
@@ -355,12 +361,14 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
       payload.packageDuration = pkg.duration
       payload.packageCardImage = pkg.cardImage
       payload.packageBasePrice = pkg.basePrice
+      payload.packageCurrency = pkg.currency || 'INR'
     } else if (editing) {
       payload.packageName = editing.packageName
       payload.packageRegion = editing.packageRegion
       payload.packageDuration = editing.packageDuration
       payload.packageCardImage = editing.packageCardImage
       payload.packageBasePrice = editing.packageBasePrice
+      payload.packageCurrency = editing.packageCurrency || 'INR'
     }
 
     if (editing) {
@@ -378,6 +386,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
     setEditing(null)
     setPkgMode('existing')
     setNewPkgName('')
+    setNewPkgCurrency('INR')
     setNewPkgDescription('')
   }
 
@@ -406,9 +415,23 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
   }
 
   const filtered = groupDepartures.filter(dep => {
+    if (initialPackageFilter && String(dep.packageId) !== String(initialPackageFilter)) return false
     if (filterStatus === 'All' || filterStatus === 'all') return true
     return dep.status === filterStatus
   })
+
+  const filteredPackage = initialPackageFilter
+    ? packages.find(p => String(p.id) === String(initialPackageFilter))
+    : null
+  const filteredPackageName = filteredPackage?.name
+    || groupDepartures.find(d => String(d.packageId) === String(initialPackageFilter))?.packageName
+    || initialPackageFilter
+
+  const modalLinkedPkg = packages.find(p => String(p.id) === String(form.packageId))
+  const modalCurrency = (pkgMode === 'new' && !editing)
+    ? (newPkgCurrency || 'INR')
+    : (modalLinkedPkg?.currency || editing?.packageCurrency || 'INR')
+  const modalCurrencySymbol = getCurrencySymbol(modalCurrency)
 
   return (
     <div className="space-y-8">
@@ -450,6 +473,27 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
         ))}
       </div>
 
+      {/* Dismissible Package Filter Banner */}
+      {initialPackageFilter && (
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <span>📅</span>
+            <span>
+              Filtered to package: <strong className="font-bold">{filteredPackageName}</strong>
+            </span>
+          </div>
+          {onClearPackageFilter && (
+            <button
+              type="button"
+              onClick={onClearPackageFilter}
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold transition-colors cursor-pointer"
+            >
+              Clear filter
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Departures Grid / Table */}
       <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto -webkit-overflow-scrolling-touch">
@@ -476,6 +520,8 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                 filtered.map(dep => {
                   const slots = dep.slots || { booked: 0, total: 20 }
                   const pct = Math.min(100, Math.round((slots.booked / slots.total) * 100)) || 0
+                  const linkedPkg = packages.find(p => String(p.id) === String(dep.packageId))
+                  const depCurrency = dep.packageCurrency || linkedPkg?.currency || 'INR'
                   
                   return (
                     <tr key={dep.id} className="hover:bg-amber-50/25 transition-colors border-b border-stone-100 last:border-b-0">
@@ -508,7 +554,11 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                       </td>
                       <td className="py-3 px-4">
                         <span className={`text-xs font-bold tabular-nums ${dep.priceModifier > 0 ? 'text-amber-700' : dep.priceModifier < 0 ? 'text-emerald-700' : 'text-stone-500'}`}>
-                          {dep.priceModifier > 0 ? `+₹${dep.priceModifier.toLocaleString()}` : dep.priceModifier < 0 ? `-₹${Math.abs(dep.priceModifier).toLocaleString()}` : '₹0'}
+                          {dep.priceModifier > 0
+                            ? `+${formatCurrency(dep.priceModifier, depCurrency)}`
+                            : dep.priceModifier < 0
+                              ? formatCurrency(dep.priceModifier, depCurrency)
+                              : formatCurrency(0, depCurrency)}
                         </span>
                       </td>
                       <td className="py-3 px-4">
@@ -659,7 +709,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                               className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-800 outline-none"
                             />
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
                               <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Duration (Days)</label>
                               <input
@@ -679,7 +729,20 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                               />
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Price (₹)</label>
+                              <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Currency</label>
+                              <select
+                                aria-label="New Package Currency"
+                                value={newPkgCurrency}
+                                onChange={(e) => setNewPkgCurrency(e.target.value)}
+                                className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm font-bold text-stone-800 outline-none"
+                              >
+                                <option value="INR">INR (₹)</option>
+                                <option value="USD">USD ($)</option>
+                                <option value="EUR">EUR (€)</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Price ({getCurrencySymbol(newPkgCurrency)})</label>
                               <input
                                 type="number"
                                 required={pkgMode === 'new'}
@@ -797,7 +860,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div>
                         <label htmlFor="form-price-modifier" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                          Price Modifier (₹)
+                          Price Modifier ({modalCurrencySymbol})
                         </label>
                         <input
                           id="form-price-modifier"
@@ -810,7 +873,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                       </div>
                       <div>
                         <label htmlFor="form-cost-price" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                          Supplier Cost (₹)
+                          Supplier Cost ({modalCurrencySymbol})
                         </label>
                         <input
                           id="form-cost-price"
@@ -860,15 +923,17 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                     {(() => {
                       const cost = parseFloat(form.costPrice) || 0
                       const modifier = parseFloat(form.priceModifier) || 0
-                      const basePkg = packages.find(p => p.id === form.packageId)
-                      const basePrice = basePkg?.basePrice || 0
+                      const basePkg = packages.find(p => String(p.id) === String(form.packageId))
+                      const basePrice = (pkgMode === 'new' && !editing)
+                        ? (parseFloat(newPkgPrice) || 0)
+                        : (basePkg?.basePrice ?? editing?.packageBasePrice ?? 0)
                       const finalPrice = basePrice + modifier
-                      const marginINR = finalPrice - cost
+                      const marginAmt = finalPrice - cost
                       return (
                         <div className="flex items-center justify-between p-3 bg-[#FAF9F5] border border-stone-200/80 rounded-xl">
                           <span className="text-xs text-stone-600 font-semibold">
-                            Retail Price: <strong className="text-stone-900 font-bold mr-3">₹{finalPrice.toLocaleString('en-IN')}</strong>
-                            Margin: <span className="text-amber-700 font-bold">₹{marginINR.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                            Retail Price: <strong className="text-stone-900 font-bold mr-3">{formatCurrency(finalPrice, modalCurrency)}</strong>
+                            Margin: <span className="text-amber-700 font-bold">{formatCurrency(marginAmt, modalCurrency, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </span>
                           <span className="text-xs text-stone-400 font-medium">Batch Departure Allotment</span>
                         </div>

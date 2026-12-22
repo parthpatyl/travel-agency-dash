@@ -3,12 +3,10 @@ import { createPortal } from 'react-dom'
 import { SmartMarkdown, SmartMarkdownInline } from '../utils/markdownUtils'
 import { flattenBulletedItems } from '../utils/markdownHelpers'
 import { DEFAULT_FALLBACK_IMAGE } from '../utils/image'
+import { formatCurrency } from '../utils/currency'
 import OptimizedImage from './OptimizedImage'
 
 const DEFAULT_IMAGE = DEFAULT_FALLBACK_IMAGE
-
-const formatINR = (price) =>
-  price != null ? `₹${Number(price).toLocaleString('en-IN')}` : ''
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -123,6 +121,7 @@ export default function PackageBrochureModal({ pkg, isOpen, onClose, settings = 
   const pkgDuration = pkg.duration || (pkg.nights ? `${pkg.nights} Nights` : '')
   const pkgRegion = pkg.region || pkg.category || 'International'
   const pkgPrice = pkg.price ?? pkg.basePrice ?? pkg.startingPrice
+  const pkgCurrency = String(pkg.currency || 'INR').toUpperCase()
   const isBespoke = pkg.isBespoke || false
   const inclusionsSelection = pkg.inclusionsSelection || pkg.inclusions || {}
 
@@ -236,8 +235,8 @@ export default function PackageBrochureModal({ pkg, isOpen, onClose, settings = 
                   <span className="font-display text-lg font-bold text-amber-800">Custom Quote</span>
                 ) : pkgPrice ? (
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="font-display text-xl font-bold text-stone-900">{formatINR(pkgPrice)}</span>
-                    <span className="text-xs text-stone-500 font-medium">INR / person</span>
+                    <span className="font-display text-xl font-bold text-stone-900">{formatCurrency(pkgPrice, pkgCurrency)}</span>
+                    <span className="text-xs text-stone-500 font-medium">{pkgCurrency} / person</span>
                   </div>
                 ) : (
                   <span className="font-display text-base font-bold text-stone-700">Contact for Pricing</span>

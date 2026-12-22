@@ -70,7 +70,7 @@ describe('Empirical Challenger Stress Suite: Milestone 3', () => {
       }
     });
 
-    it('reproduces crash when selecting a client created without passport object (e.g. from BookingsPage)', () => {
+    it('handles selecting a client created without passport object (e.g. from BookingsPage) without crashing', () => {
       const clientFromBooking = {
         id: 'CLI-FROM-BOOKING',
         name: 'Simran Kaur',
@@ -91,10 +91,10 @@ describe('Empirical Challenger Stress Suite: Milestone 3', () => {
         />
       );
 
-      // Clicking client to view CRM details triggers an error due to missing props/context
+      // Clicking client to view CRM details safely handles missing passport/logs
       expect(() => {
         fireEvent.click(screen.getByText('Simran Kaur'));
-      }).toThrow();
+      }).not.toThrow();
     });
   });
 
