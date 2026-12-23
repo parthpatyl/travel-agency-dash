@@ -873,10 +873,13 @@ function App() {
             destination: item.destination,
             nights: item.nights,
             startingPrice: item.startingPrice || item.starting_price,
+            currency: item.currency || 'INR',
             category: item.category,
             imageUrl: item.imageUrl || item.image_url,
             description: item.description,
-            highlights: item.highlights
+            highlights: item.highlights,
+            itinerary: item.itinerary || [],
+            termsAndConditions: item.termsAndConditions || ''
           }
           const serverItem = await syncRequest(`${API_BASE_URL}/corporate-packages`, 'POST', payload, `Created corporate package for "${item.destination}"`)
           if (serverItem && serverItem.id !== item.id) {
@@ -898,10 +901,13 @@ function App() {
               destination: item.destination,
               nights: item.nights,
               startingPrice: item.startingPrice !== undefined ? item.startingPrice : (item.starting_price !== undefined ? item.starting_price : null),
+              currency: item.currency || 'INR',
               category: item.category,
               imageUrl: item.imageUrl !== undefined ? item.imageUrl : (item.image_url !== undefined ? item.image_url : ''),
               description: item.description,
               highlights: item.highlights,
+              itinerary: item.itinerary || [],
+              termsAndConditions: item.termsAndConditions || '',
               isActive: item.isActive !== undefined ? item.isActive : (item.is_active !== undefined ? item.is_active : true),
               displayOrder: item.displayOrder !== undefined ? item.displayOrder : (item.display_order !== undefined ? item.display_order : 0)
             }
@@ -1004,14 +1010,16 @@ function App() {
   }
 
   const addNotification = useCallback((text, type = 'system', link) => {
-    if (type === 'error' || type === 'warning') {
+    if (type === 'error' || type === 'warning' || type === 'success') {
       const id = `t-${Date.now()}-${Math.random()}`
       setToasts(prev => [...prev, { id, text, type }])
       const lifetime = type === 'error' ? 7000 : 5000
       setTimeout(() => {
         setToasts(prev => prev.filter(t => t.id !== id))
       }, lifetime)
-      return
+      if (type === 'error' || type === 'warning') {
+        return
+      }
     }
 
     const newNotif = {
@@ -2343,31 +2351,36 @@ function App() {
       />
 
       {/* Toast notifications — bottom-right, fixed, sharp 0px */}
-      <div className="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none" aria-live="polite">
-        {toasts.map(t => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto px-4 py-3 rounded-none shadow-xl border border-l-4 text-xs font-medium animate-in slide-in-from-right-full fade-in duration-300 ${
-              t.type === 'error'
-                ? 'bg-white border-rose-300 border-l-rose-600 text-rose-900'
-                : 'bg-white border-amber-300 border-l-amber-600 text-amber-900'
-            }`}
-            role="alert"
-          >
-            <div className="flex items-start gap-2">
-              <span className="font-bold uppercase tracking-wider text-[9px] shrink-0">
-                {t.type === 'error' ? 'Error' : 'Warning'}
-              </span>
-              <span className="flex-1">{t.text}</span>
-              <button
-                onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))}
-                className="text-stone-400 hover:text-stone-700 ml-2 shrink-0"
-              >
-                ×
-              </button>
+      <div className="fixed bottom-4 right-4 z-[110] space-y-2 pointer-events-none" aria-live="polite">
+        {toasts.map(t => {
+          const toastStyles = t.type === 'error'
+            ? 'bg-white border-rose-300 border-l-rose-600 text-rose-900'
+            : t.type === 'success'
+              ? 'bg-white border-emerald-300 border-l-emerald-600 text-emerald-900'
+              : 'bg-white border-amber-300 border-l-amber-600 text-amber-900'
+          const toastLabel = t.type === 'error' ? 'Error' : t.type === 'success' ? 'Success' : 'Warning'
+          return (
+            <div
+              key={t.id}
+              className={`pointer-events-auto px-4 py-3 rounded-none shadow-xl border border-l-4 text-xs font-medium animate-in slide-in-from-right-full fade-in duration-300 ${toastStyles}`}
+              role="alert"
+            >
+              <div className="flex items-start gap-2">
+                <span className="font-bold uppercase tracking-wider text-[9px] shrink-0">
+                  {toastLabel}
+                </span>
+                <span className="flex-1">{t.text}</span>
+                <button
+                  onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))}
+                  className="text-stone-400 hover:text-stone-700 ml-2 shrink-0"
+                  aria-label="Dismiss notification"
+                >
+                  ×
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       <EnquiryDetailModal

@@ -380,11 +380,19 @@ export default function EnquiryDetailModal({
                   {(() => {
                     const enqAdults = enquiry.adults ?? enquiry.preferences?.adults
                     const enqChildren = enquiry.children ?? enquiry.preferences?.children
+                    const rawChildAges = Array.isArray(enquiry.childAges) && enquiry.childAges.length > 0
+                      ? enquiry.childAges
+                      : (Array.isArray(enquiry.preferences?.childAges) ? enquiry.preferences.childAges : [])
                     const adultsCount = Number(enqAdults ?? enquiry.guests ?? 1)
                     const childrenCount = Number(enqChildren ?? 0)
                     const totalGuests = (enqAdults !== undefined || enqChildren !== undefined)
                       ? (adultsCount + childrenCount)
                       : (Number(enquiry.guests) || 1)
+                    const formatChildAgeLabel = (age) => {
+                      const n = Number(age)
+                      if (n === 0) return 'Under 1 yr'
+                      return `${n} ${n === 1 ? 'yr' : 'yrs'}`
+                    }
 
                     return (
                       <div className="flex items-center gap-2.5 p-3 border border-stone-100 rounded-xl">
@@ -397,6 +405,11 @@ export default function EnquiryDetailModal({
                           <span className="text-[10px] text-stone-500 font-medium">
                             {adultsCount} {adultsCount === 1 ? 'Adult' : 'Adults'}, {childrenCount} {childrenCount === 1 ? 'Child' : 'Children'}
                           </span>
+                          {childrenCount > 0 && rawChildAges.length > 0 && (
+                            <span className="block text-[10px] text-amber-700 font-medium mt-0.5">
+                              Child ages: {rawChildAges.slice(0, childrenCount).map(formatChildAgeLabel).join(', ')}
+                            </span>
+                          )}
                         </div>
                       </div>
                     )
@@ -421,6 +434,14 @@ export default function EnquiryDetailModal({
                       <div className="flex justify-between py-2">
                         <span className="text-stone-500">Dietary Profile</span>
                         <span className="font-semibold text-stone-800">{enquiry.preferences.dietary}</span>
+                      </div>
+                    )}
+                    {Array.isArray(enquiry.preferences.childAges) && enquiry.preferences.childAges.length > 0 && (
+                      <div className="flex justify-between py-2 gap-4">
+                        <span className="text-stone-500">Children Ages</span>
+                        <span className="font-semibold text-stone-800 text-right">
+                          {enquiry.preferences.childAges.map((age) => (Number(age) === 0 ? 'Under 1 yr' : `${Number(age)} ${Number(age) === 1 ? 'yr' : 'yrs'}`)).join(', ')}
+                        </span>
                       </div>
                     )}
                     {enquiry.preferences.activities && enquiry.preferences.activities.length > 0 && (

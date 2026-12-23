@@ -59,6 +59,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
   const [travelDate, setTravelDate] = useState('')
   const [adults, setAdults] = useState('2')
   const [children, setChildren] = useState('0')
+  const [childAges, setChildAges] = useState([])
   const [accommodations, setAccommodations] = useState('5-Star Luxury')
   const [notes, setNotes] = useState('')
   const [leadSource, setLeadSource] = useState('Instagram')
@@ -84,7 +85,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
     addNotificationRef.current = addNotification
   }, [authHeaders, addNotification])
 
-  const fetchEnquiries = useCallback(async (isSilent = false) => {
+  const fetchEnquiries = useCallback(async (isSilent = false, optimisticItem = null) => {
     if (!isSilent) {
       setLoading(true)
     }
@@ -93,7 +94,12 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       const res = await fetch(`${API_URL}/api/enquiries`, { headers })
       const json = await res.json()
       if (res.ok) {
-        setEnquiries(json.data || [])
+        const serverRows = json.data || []
+        if (optimisticItem && optimisticItem.id && !serverRows.some((item) => item.id === optimisticItem.id)) {
+          setEnquiries([optimisticItem, ...serverRows])
+        } else {
+          setEnquiries(serverRows)
+        }
       } else {
         if (!isSilent && addNotificationRef.current) addNotificationRef.current(json.message || 'Failed to load enquiries', 'error')
       }
@@ -173,6 +179,19 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
     return null
   }
 
+  const handleChildrenChange = (val) => {
+    setChildren(val)
+    const count = Math.max(0, Math.min(50, parseInt(val, 10) || 0))
+    setChildAges((prev) => {
+      if (count === 0) return []
+      const next = [...prev.slice(0, count)]
+      while (next.length < count) {
+        next.push(1)
+      }
+      return next
+    })
+  }
+
   const handleCreateEnquiry = async (e) => {
     e.preventDefault()
 
@@ -192,6 +211,12 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       return
     }
     const totalGuests = adultsCount + childrenCount
+    const resolvedChildAges = childrenCount > 0
+      ? Array.from({ length: childrenCount }, (_, idx) => {
+          const age = Number(childAges[idx])
+          return Number.isInteger(age) && age >= 0 && age <= 17 ? age : 1
+        })
+      : []
 
     let clientName
     let clientEmail
@@ -205,7 +230,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       }
       clientName = c.name
       clientEmail = c.email
-      clientPhone = c.phone || '+1 555-0100'
+      clientPhone = (c.phone || '+919876543210').replace(/[\s()-]/g, '') || '+919876543210'
     } else {
       const nameCheck = validateName(newClientName)
       if (!nameCheck.isValid) {
@@ -217,60 +242,95 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
         if (addNotification) addNotification(emailCheck.error, 'warning')
         return
       }
+      let formattedPhone = '+919876543210'
       if (newClientPhone.trim()) {
         const phoneCheck = validatePhone(newClientPhone)
         if (!phoneCheck.isValid) {
           if (addNotification) addNotification(phoneCheck.error, 'warning')
           return
         }
+        formattedPhone = phoneCheck.formatted || newClientPhone.trim()
       }
       clientName = nameCheck.normalized
       clientEmail = emailCheck.normalized
-      clientPhone = newClientPhone.trim() || '+91 9876543210'
+      clientPhone = formattedPhone.replace(/[\s()-]/g, '')
 
-      // Create new client profile
-      const newClientId = `CLI-${crypto.randomUUID()}`
-      const newClientObj = {
-        id: newClientId,
-        name: clientName,
-        email: clientEmail,
-        phone: clientPhone,
-        country: newClientLocation.trim() || 'United States',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
-        tier: 'Silver',
-        status: 'Inquiry',
-        totalSpent: 0,
-        tripsCount: 0,
-        travelDestination: destination,
-        travelDate,
-        adults: adultsCount,
-        children: childrenCount,
-        guests: totalGuests,
-        nextTrip: travelDate || 'Pending',
-        lastContact: new Date().toISOString().split('T')[0],
-        preferences: { accommodations, dietary: 'None', travelDestination: destination, travelDate, adults: adultsCount, children: childrenCount },
-        logs: [
-          {
-            time: new Date().toISOString().replace('T', ' ').substring(0, 16),
-            text: `Logged new Enquiry for ${destination}`
-          }
-        ]
+      const existingClientMatch = clients.find(
+        cl => (cl.email || '').trim().toLowerCase() === clientEmail.toLowerCase()
+      )
+
+      if (!existingClientMatch) {
+        // Create new client profile (best-effort; never block enquiry creation)
+        const newClientId = `CLI-${crypto.randomUUID()}`
+        const newClientObj = {
+          id: newClientId,
+          name: clientName,
+          email: clientEmail,
+          phone: clientPhone,
+          country: newClientLocation.trim() || 'United States',
+          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+          tier: 'Silver',
+          status: 'Inquiry',
+          totalSpent: 0,
+          tripsCount: 0,
+          travelDestination: destination,
+          travelDate,
+          adults: adultsCount,
+          children: childrenCount,
+          guests: totalGuests,
+          nextTrip: travelDate || 'Pending',
+          lastContact: new Date().toISOString().split('T')[0],
+          preferences: {
+            accommodations,
+            dietary: 'None',
+            travelDestination: destination,
+            travelDate,
+            adults: adultsCount,
+            children: childrenCount,
+            ...(childrenCount > 0 ? { childAges: resolvedChildAges } : {})
+          },
+          logs: [
+            {
+              time: new Date().toISOString().replace('T', ' ').substring(0, 16),
+              text: `Logged new Enquiry for ${destination}`
+            }
+          ]
+        }
+
+        if (setClients) {
+          setClients([newClientObj, ...clients])
+        } else {
+          fetch(`${API_URL}/api/clients`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(typeof authHeaders === 'function' ? authHeaders() : (authHeaders || {}))
+            },
+            body: JSON.stringify(newClientObj)
+          }).catch(() => {})
+        }
       }
-
-      if (setClients) setClients([newClientObj, ...clients])
     }
+
+    const cleanPhone = (clientPhone || '+919876543210').replace(/[\s()-]/g, '') || '+919876543210'
 
     const payload = {
       name: clientName,
       email: clientEmail,
-      phone: clientPhone,
+      phone: cleanPhone,
       destination,
       travelDate,
       guests: totalGuests,
       adults: adultsCount,
       children: childrenCount,
+      ...(childrenCount > 0 ? { childAges: resolvedChildAges } : {}),
       notes,
-      preferences: { accommodations, adults: adultsCount, children: childrenCount },
+      preferences: {
+        accommodations,
+        adults: adultsCount,
+        children: childrenCount,
+        ...(childrenCount > 0 ? { childAges: resolvedChildAges } : {})
+      },
       leadSource: leadSource || 'Instagram',
       referralName: leadSource === 'Referral' ? referralName.trim() : null
     }
@@ -283,8 +343,30 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       })
       const json = await res.json()
       if (res.ok) {
-        setEnquiries([json.data, ...enquiries])
-        if (addNotification) addNotification(`Created Enquiry #${json.data.id} for ${clientName}`, 'success')
+        const createdId = json.data?.id || json.data?.enquiryId || `ENQ-${Date.now()}`
+        const createdEnquiry = {
+          ...(json.data || {}),
+          id: createdId,
+          name: clientName,
+          email: clientEmail,
+          phone: cleanPhone,
+          destination,
+          travelDate,
+          guests: totalGuests,
+          adults: adultsCount,
+          children: childrenCount,
+          childAges: resolvedChildAges,
+          notes,
+          preferences: payload.preferences,
+          status: json.data?.status || 'logged',
+          leadSource: payload.leadSource,
+          referralName: payload.referralName,
+          submittedAt: json.data?.submittedAt || new Date().toISOString()
+        }
+        setEnquiries((prev) => [createdEnquiry, ...prev.filter((item) => item.id !== createdId)])
+        if (statusFilter === 'converted') setStatusFilter('all')
+        if (addNotification) addNotification(`Created Enquiry #${createdId} for ${clientName}`, 'success')
+        fetchEnquiries(true, createdEnquiry)
         setShowAddForm(false)
         setSelectedClient('')
         setNewClientName('')
@@ -295,12 +377,14 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
         setTravelDate('')
         setAdults('2')
         setChildren('0')
+        setChildAges([])
         setAccommodations('5-Star Luxury')
         setNotes('')
         setLeadSource('Instagram')
         setReferralName('')
       } else {
-        if (addNotification) addNotification(json.message || 'Failed to create enquiry', 'error')
+        const errorMsg = json.errors?.[0]?.message || json.message || json.error || 'Failed to create enquiry'
+        if (addNotification) addNotification(errorMsg, 'error')
       }
     } catch (createErr) {
       console.error('Error creating enquiry:', createErr)
@@ -523,11 +607,52 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                         min="0"
                         required
                         value={children}
-                        onChange={(e) => setChildren(e.target.value)}
+                        onChange={(e) => handleChildrenChange(e.target.value)}
                         className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
                       />
                     </div>
                   </div>
+                  {(parseInt(children, 10) || 0) > 0 && (
+                    <div className="mt-3 pt-3 border-t border-stone-200/70">
+                      <span className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-2">
+                        Children Ages (at travel time)
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {Array.from({ length: Math.min(50, parseInt(children, 10) || 0) }, (_, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
+                            <label htmlFor={`enquiry-child-age-${idx}`} className="text-xs font-semibold text-stone-700">
+                              Child {idx + 1}
+                            </label>
+                            <select
+                              id={`enquiry-child-age-${idx}`}
+                              aria-label={`Child ${idx + 1} age`}
+                              value={childAges[idx] ?? 1}
+                              onChange={(e) => {
+                                const ageVal = parseInt(e.target.value, 10)
+                                setChildAges((prev) => {
+                                  const next = [...prev]
+                                  while (next.length <= idx) next.push(1)
+                                  next[idx] = Number.isNaN(ageVal) ? 1 : ageVal
+                                  return next
+                                })
+                              }}
+                              className="bg-white border border-stone-300 focus:border-amber-500 rounded-md px-2.5 py-1 text-xs font-medium text-stone-800 outline-none"
+                            >
+                              <option value={0}>Under 1 yr</option>
+                              {Array.from({ length: 17 }, (_, ageIdx) => {
+                                const age = ageIdx + 1
+                                return (
+                                  <option key={age} value={age}>
+                                    {age} {age === 1 ? 'yr' : 'yrs'}
+                                  </option>
+                                )
+                              })}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -807,13 +932,20 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                         {(() => {
                           const eAdults = enq.adults ?? enq.preferences?.adults
                           const eChildren = enq.children ?? enq.preferences?.children
+                          const childrenCount = Number(eChildren ?? 0)
+                          const rawChildAges = Array.isArray(enq.childAges) && enq.childAges.length > 0
+                            ? enq.childAges
+                            : (Array.isArray(enq.preferences?.childAges) ? enq.preferences.childAges : [])
+                          const agesText = childrenCount > 0 && rawChildAges.length > 0
+                            ? ` (${rawChildAges.slice(0, childrenCount).map((a) => (Number(a) === 0 ? '<1y' : `${Number(a)}y`)).join(', ')})`
+                            : ''
                           const hasSplit = eAdults !== undefined || eChildren !== undefined
                           return (
                             <div>
                               <span className="font-semibold text-stone-800">{enq.guests}</span>
                               {hasSplit && (
                                 <span className="block text-[10px] text-stone-400">
-                                  {Number(eAdults ?? enq.guests ?? 1)}A · {Number(eChildren ?? 0)}C
+                                  {Number(eAdults ?? enq.guests ?? 1)}A · {childrenCount}C{agesText}
                                 </span>
                               )}
                             </div>

@@ -7,6 +7,7 @@ import PackageBrochureModal from './PackageBrochureModal'
 import { validatePrice, validateInteger } from '../utils/validation'
 import { DEFAULT_FALLBACK_IMAGE } from '../utils/image'
 import OptimizedImage from './OptimizedImage'
+import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -21,6 +22,7 @@ const defaultForm = {
   destination: '',
   nights: '',
   startingPrice: '',
+  currency: 'INR',
   category: 'india',
   imageUrl: '',
   description: '',
@@ -173,6 +175,7 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
       destination: pkg.destination || '',
       nights: pkg.nights || '',
       startingPrice: pkg.startingPrice != null ? pkg.startingPrice : (pkg.starting_price != null ? pkg.starting_price : ''),
+      currency: pkg.currency || 'INR',
       category: pkg.category || 'india',
       imageUrl: pkg.imageUrl || pkg.image_url || '',
       description: pkg.description || '',
@@ -217,6 +220,7 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
 
     const payload = {
       ...form,
+      currency: (form.currency || 'INR').toUpperCase(),
       startingPrice: form.startingPrice ? parseFloat(form.startingPrice) : null,
       displayOrder: form.displayOrder ? parseInt(form.displayOrder) : 0
     }
@@ -352,7 +356,7 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
                       )}
                     </div>
                     {price != null && (
-                      <p className="text-xs text-amber-700 font-bold">Starting from ₹{price.toLocaleString()}</p>
+                      <p className="text-xs text-amber-700 font-bold">Starting from {formatCurrency(price, pkg.currency || 'INR')}</p>
                     )}
                   </div>
                   {pkg.description && (
@@ -529,10 +533,27 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                          <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Starting Price (₹)</label>
+                          <label htmlFor="corp-currency-select" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Currency</label>
+                          <select
+                            id="corp-currency-select"
+                            aria-label="Corporate Package Currency"
+                            value={form.currency || 'INR'}
+                            onChange={(e) => setForm({ ...form, currency: e.target.value })}
+                            className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm font-bold text-stone-850 outline-none transition-all"
+                          >
+                            <option value="INR">INR (₹)</option>
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="corp-starting-price" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                            Starting Price ({getCurrencySymbol(form.currency || 'INR')})
+                          </label>
                           <input
+                            id="corp-starting-price"
                             type="number"
                             value={form.startingPrice}
                             onChange={(e) => setForm({ ...form, startingPrice: e.target.value })}
@@ -541,8 +562,9 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Category</label>
+                          <label htmlFor="corp-category-select" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Category</label>
                           <select
+                            id="corp-category-select"
                             value={form.category}
                             onChange={(e) => setForm({ ...form, category: e.target.value })}
                             className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-850 outline-none transition-all"
