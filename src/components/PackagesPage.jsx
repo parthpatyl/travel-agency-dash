@@ -1416,8 +1416,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <span className="flex items-center gap-1.5">
-                      <span>📅</span>
-                      <span>Manage Departure Dates →</span>
+                      <span>Manage Departure Dates</span>
                     </span>
                     {depCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-extrabold">
@@ -2641,7 +2640,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       }}
                       className="px-3.5 py-1.5 border border-stone-200 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
                     >
-                      ← Previous Step
+                      Previous Step
                     </button>
                   )}
                 </div>
@@ -2665,7 +2664,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       }}
                       className="px-4 py-1.5 bg-stone-800 hover:bg-stone-700 text-white rounded-lg text-xs font-bold cursor-pointer"
                     >
-                      Next Step →
+                      Next Step
                     </button>
                   ) : (
                     <button
@@ -2993,7 +2992,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               }}
                               className="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
                             >
-                              <span>Manage Departure Dates →</span>
+                              <span>Manage Departure Dates</span>
                               {depCount > 0 && (
                                 <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold">
                                   {depCount}
@@ -3526,7 +3525,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         }}
                         className="px-3.5 py-1.5 border border-stone-200 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
                       >
-                        ← Previous Step
+                        Previous Step
                       </button>
                     )}
                   </div>
@@ -3550,7 +3549,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         }}
                         className="px-4 py-1.5 bg-stone-800 hover:bg-stone-700 text-white rounded-lg text-xs font-bold cursor-pointer"
                       >
-                        Next Step →
+                        Next Step
                       </button>
                     ) : (
                       <button

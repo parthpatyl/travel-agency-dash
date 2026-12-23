@@ -76,12 +76,6 @@ const LoaderIcon = ({ className }) => (
   </svg>
 )
 
-const ArrowRightIcon = ({ className }) => (
-  <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-  </svg>
-)
-
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 export default function EnquiryDetailModal({ 
@@ -490,10 +484,9 @@ export default function EnquiryDetailModal({
             </button>
             <button
               onClick={handleConvertToBooking}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
             >
               Convert to Booking
-              <ArrowRightIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         )}

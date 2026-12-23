@@ -525,7 +525,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <input
                           type="text"
-                          placeholder="Phone (e.g. +1 555-0199)"
+                          placeholder="Phone (e.g. +1 202-555-0199)"
                           value={newClientPhone}
                           onChange={(e) => setNewClientPhone(e.target.value)}
                           className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
@@ -769,15 +769,6 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
             </svg>
             Create Enquiry
           </button>
-          <button
-            onClick={fetchEnquiries}
-            className="p-2 border border-stone-200 rounded-xl hover:bg-stone-50 text-stone-500 transition-colors"
-            title="Refresh"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0021.21 7.89M21 3v5h-5.182" />
-            </svg>
-          </button>
         </div>
       </div>
 
@@ -926,12 +917,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                               {isUpdating ? (
                                 <span className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" />
                               ) : (
-                                <>
-                                  <span>Push to Booking</span>
-                                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                                  </svg>
-                                </>
+                                <span>Push to Booking</span>
                               )}
                             </button>
                           ) : (
