@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import CorporatePackagesPage from '../components/CorporatePackagesPage'
 import EnquiriesPage from '../components/EnquiriesPage'
 import EnquiryDetailModal from '../components/EnquiryDetailModal'
+import ClientsPage from '../components/ClientsPage'
+import BookingsPage from '../components/BookingsPage'
+import TravellersSelector from '../components/TravellersSelector'
+import CurrencySegmentedControl from '../components/CurrencySegmentedControl'
+import GroupDeparturesPage from '../components/GroupDeparturesPage'
 import App from '../App'
 
 describe('CorporatePackagesPage Currency Selector', () => {
@@ -39,12 +44,15 @@ describe('CorporatePackagesPage Currency Selector', () => {
 
     // Open Add Modal
     fireEvent.click(screen.getByRole('button', { name: /Add Corporate Package/i }))
-    const currencySelect = screen.getByLabelText('Corporate Package Currency')
-    expect(currencySelect.value).toBe('INR')
+    const currencyGroup = screen.getByRole('radiogroup', { name: 'Corporate Package Currency' })
+    const inrRadio = within(currencyGroup).getByRole('radio', { name: 'INR (₹)' })
+    const usdRadio = within(currencyGroup).getByRole('radio', { name: 'USD ($)' })
+    expect(inrRadio).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText(/Starting Price \(₹\)/i)).toBeInTheDocument()
 
-    // Switch to USD
-    fireEvent.change(currencySelect, { target: { value: 'USD' } })
+    // Switch to USD via capsule pill button
+    fireEvent.click(usdRadio)
+    expect(usdRadio).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText(/Starting Price \(\$\)/i)).toBeInTheDocument()
 
     fireEvent.change(screen.getByPlaceholderText(/Goa Corporate Retreat/i), { target: { value: 'Singapore Offsite' } })
@@ -57,9 +65,41 @@ describe('CorporatePackagesPage Currency Selector', () => {
     expect(created.currency).toBe('USD')
     expect(created.startingPrice).toBe(3200)
 
-    // Edit existing EUR package populates currency
+    // Edit existing EUR package populates capsule radio
     fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }))
-    expect(screen.getByLabelText('Corporate Package Currency').value).toBe('EUR')
+    const editGroup = screen.getByRole('radiogroup', { name: 'Corporate Package Currency' })
+    expect(within(editGroup).getByRole('radio', { name: 'EUR (€)' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('renders CurrencySegmentedControl in GroupDeparturesPage new package mode and updates Price symbol', () => {
+    render(
+      <GroupDeparturesPage
+        groupDepartures={[]}
+        setGroupDepartures={vi.fn()}
+        packages={[]}
+        setPackages={vi.fn()}
+        addNotification={vi.fn()}
+        user={{ id: 'U1', role: 'admin' }}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Group Departure/i }))
+    fireEvent.click(screen.getByRole('button', { name: /\+ Create New Package/i }))
+
+    const currencyGroup = screen.getByRole('radiogroup', { name: 'New Package Currency' })
+    const eurRadio = within(currencyGroup).getByRole('radio', { name: 'EUR (€)' })
+    fireEvent.click(eurRadio)
+    expect(eurRadio).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText(/Price \(€\)/i)).toBeInTheDocument()
+  })
+
+  it('CurrencySegmentedControl switches radiogroup state across INR, USD, and EUR', () => {
+    const onChange = vi.fn()
+    render(<CurrencySegmentedControl value="INR" onChange={onChange} ariaLabel="Test Currency" />)
+    const group = screen.getByRole('radiogroup', { name: 'Test Currency' })
+    expect(within(group).getByRole('radio', { name: 'INR (₹)' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(within(group).getByRole('radio', { name: 'EUR (€)' }))
+    expect(onChange).toHaveBeenCalledWith('EUR')
   })
 })
 
@@ -103,12 +143,65 @@ describe('App Toast Notifications (Success / Warning / Error)', () => {
   })
 })
 
+describe('TravellersSelector Shared Component', () => {
+  it('renders stacked Adults and Children (0-17 years old) rows and child age dropdowns', () => {
+    const onAdultsChange = vi.fn()
+    const onChildrenChange = vi.fn()
+    const onChildAgesChange = vi.fn()
+
+    const { rerender } = render(
+      <TravellersSelector
+        adults={2}
+        childrenCount={0}
+        childAges={[]}
+        onAdultsChange={onAdultsChange}
+        onChildrenChange={onChildrenChange}
+        onChildAgesChange={onChildAgesChange}
+      />
+    )
+
+    expect(screen.getByText('Adults')).toBeInTheDocument()
+    expect(screen.getByText('Children')).toBeInTheDocument()
+    expect(screen.getByText('0-17 years old')).toBeInTheDocument()
+    expect(screen.getByText('Total Guests: 2')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Child 1 age')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase adults' }))
+    expect(onAdultsChange).toHaveBeenCalledWith(3)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase children' }))
+    expect(onChildrenChange).toHaveBeenCalledWith(1, [1])
+
+    rerender(
+      <TravellersSelector
+        adults={2}
+        childrenCount={2}
+        childAges={[0, 7]}
+        onAdultsChange={onAdultsChange}
+        onChildrenChange={onChildrenChange}
+        onChildAgesChange={onChildAgesChange}
+      />
+    )
+
+    expect(screen.getByText('Total Guests: 4')).toBeInTheDocument()
+    const c1 = screen.getByLabelText('Child 1 age')
+    const c2 = screen.getByLabelText('Child 2 age')
+    expect(c1.value).toBe('0')
+    expect(c2.value).toBe('7')
+    expect(c1.options[0].textContent).toBe('Under 1 yr')
+    expect(c1.options[17].textContent).toBe('17 yrs')
+
+    fireEvent.change(c2, { target: { value: '12' } })
+    expect(onChildAgesChange).toHaveBeenCalledWith([0, 12])
+  })
+})
+
 describe('EnquiriesPage Create Enquiry, Child Ages & Error Surfacing', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('cleans phone, shows child age dropdowns, prepends created enquiry even from converted filter, and displays child ages', async () => {
+  it('cleans phone, shows child age dropdowns via TravellersSelector, prepends created enquiry even from converted filter, and displays child ages', async () => {
     let postedPayload = null
     const addNotification = vi.fn()
     global.fetch = vi.fn().mockImplementation((url, opts) => {
@@ -160,8 +253,9 @@ describe('EnquiriesPage Create Enquiry, Child Ages & Error Surfacing', () => {
     fireEvent.change(screen.getByPlaceholderText(/e\.g\. Bali/i), { target: { value: 'Swiss Alps' } })
     fireEvent.change(modal.querySelector('input[type="date"]'), { target: { value: '2026-11-10' } })
 
-    const numberInputs = modal.querySelectorAll('input[type="number"]')
-    fireEvent.change(numberInputs[1], { target: { value: '2' } })
+    const incChildren = screen.getByRole('button', { name: 'Increase children' })
+    fireEvent.click(incChildren)
+    fireEvent.click(incChildren)
 
     const child1Age = screen.getByLabelText('Child 1 age')
     const child2Age = screen.getByLabelText('Child 2 age')
@@ -226,7 +320,11 @@ describe('EnquiriesPage Create Enquiry, Child Ages & Error Surfacing', () => {
     })
   })
 
-  it('renders child ages in EnquiryDetailModal Group Size and Bespoke Preferences', async () => {
+  it('renders child ages in EnquiryDetailModal and forwards childAges in bookingDraft', async () => {
+    const setBookingDraft = vi.fn()
+    const setActiveTab = vi.fn()
+    const onClose = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -255,11 +353,11 @@ describe('EnquiriesPage Create Enquiry, Child Ages & Error Surfacing', () => {
       <EnquiryDetailModal
         enquiryId="ENQ-DETAIL-1"
         isOpen={true}
-        onClose={vi.fn()}
+        onClose={onClose}
         token="tok"
         addNotification={vi.fn()}
-        setBookingDraft={vi.fn()}
-        setActiveTab={vi.fn()}
+        setBookingDraft={setBookingDraft}
+        setActiveTab={setActiveTab}
       />
     )
 
@@ -267,5 +365,178 @@ describe('EnquiriesPage Create Enquiry, Child Ages & Error Surfacing', () => {
       expect(screen.getByText(/Child ages: Under 1 yr, 5 yrs/i)).toBeInTheDocument()
     })
     expect(screen.getByText('Children Ages')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Convert to Booking/i }))
+    expect(setBookingDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        adults: 2,
+        children: 2,
+        childAges: [0, 5]
+      })
+    )
+  })
+})
+
+describe('ClientsPage TravellersSelector & Child Ages', () => {
+  it('saves childAges on Add Client, pre-fills and updates on Edit Client, and displays child ages in detail/card', () => {
+    const setClients = vi.fn()
+    const existingClient = {
+      id: 'C-10',
+      name: 'Riya Kapoor',
+      email: 'riya@example.com',
+      phone: '+919876543210',
+      status: 'Active',
+      tier: 'Gold',
+      ltv: '₹1,20,000',
+      bookingsCount: 1,
+      adults: 2,
+      children: 2,
+      childAges: [2, 6],
+      preferences: {
+        airline: 'Emirates',
+        seat: 'Window',
+        room: 'Suite',
+        dietary: 'Vegetarian',
+        adults: 2,
+        children: 2,
+        childAges: [2, 6]
+      },
+      passport: { number: 'P1234567', expires: '2029-10-10', status: 'Valid' },
+      visa: { country: 'Pending', expires: 'Pending', class: 'Tourist' },
+      emergencyContact: { name: 'Not Listed', phone: 'Not Listed', relation: 'Not Listed' },
+      logs: []
+    }
+
+    render(
+      <ClientsPage
+        clients={[existingClient]}
+        setClients={setClients}
+        bookings={[]}
+        addNotification={vi.fn()}
+        user={{ id: 'U1', role: 'admin' }}
+      />
+    )
+
+    // Client card shows compact child ages
+    expect(screen.getByText(/\(2y, 6y\)/)).toBeInTheDocument()
+
+    // Add Client modal uses TravellersSelector
+    fireEvent.click(screen.getByRole('button', { name: /Add Client Profile/i }))
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. John Evans/i), { target: { value: 'Neha Verma' } })
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. john\.evans@example\.com/i), { target: { value: 'neha@example.com' } })
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. \+44 7946 0912/i), { target: { value: '+919876543211' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase adults' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Increase children' }))
+    fireEvent.change(screen.getByLabelText('Child 1 age'), { target: { value: '3' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Client Profile/i }))
+
+    expect(setClients).toHaveBeenCalledTimes(1)
+    const savedClients = setClients.mock.calls[0][0]
+    expect(savedClients[0].adults).toBe(2)
+    expect(savedClients[0].children).toBe(1)
+    expect(savedClients[0].childAges).toEqual([3])
+    expect(savedClients[0].preferences.childAges).toEqual([3])
+
+    // Newly created client detail opens automatically and shows child age
+    expect(screen.getByText(/Child ages: 3 yrs/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Back to All Clients/i }))
+
+    // Open Riya Kapoor detail & Edit Client modal
+    fireEvent.click(screen.getByText('Riya Kapoor'))
+    expect(screen.getByText(/Child ages: 2 yrs, 6 yrs/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit Profile/i }))
+    expect(screen.getByLabelText('Child 1 age').value).toBe('2')
+    expect(screen.getByLabelText('Child 2 age').value).toBe('6')
+  })
+})
+
+describe('BookingsPage TravellersSelector, Draft & Child Ages', () => {
+  it('consumes bookingDraft.childAges, recalculates package amount via steppers, saves childAges, and displays them in detail', () => {
+    const setBookings = vi.fn()
+    const setBookingDraft = vi.fn()
+    const pkg = {
+      id: 'PKG-1',
+      name: 'Maldives Retreat',
+      duration: '5 Days',
+      basePrice: 50000,
+      currency: 'INR',
+      slots: { booked: 0, total: 20 }
+    }
+    const existingClient = {
+      id: 'C-1',
+      name: 'Priya Nair',
+      email: 'priya@example.com',
+      phone: '+919876543210',
+      logs: []
+    }
+    const existingBooking = {
+      id: 'BK-900',
+      client: 'Priya Nair',
+      package: 'Maldives Retreat',
+      currency: 'INR',
+      amount: 200000,
+      date: '20 Aug 2026',
+      status: 'Confirmed',
+      guests: 4,
+      adults: 2,
+      children: 2,
+      childAges: [0, 5],
+      progress: { quoteSent: true, depositPaid: false, flightsConfirmed: false, finalPayment: false }
+    }
+
+    render(
+      <BookingsPage
+        bookings={[existingBooking]}
+        setBookings={setBookings}
+        clients={[existingClient]}
+        setClients={vi.fn()}
+        packages={[pkg]}
+        addNotification={vi.fn()}
+        bookingDraft={{
+          client: 'Priya Nair',
+          clientEmail: 'priya@example.com',
+          package: 'Maldives Retreat',
+          adults: 2,
+          children: 1,
+          childAges: [4],
+          guests: 3
+        }}
+        setBookingDraft={setBookingDraft}
+        user={{ id: 'U1', role: 'admin' }}
+        token="tok"
+      />
+    )
+
+    // Modal auto-opens from bookingDraft with pre-filled child age & calculated amount (3 * 50000 = 150000)
+    expect(screen.getByLabelText('Child 1 age').value).toBe('4')
+    const amountInput = screen.getByPlaceholderText('4500')
+    expect(amountInput.value).toBe('150000')
+
+    // Increment children via stepper -> recalculates amount (4 * 50000 = 200000) and adds Child 2 age
+    fireEvent.click(screen.getByRole('button', { name: 'Increase children' }))
+    expect(amountInput.value).toBe('200000')
+    fireEvent.change(screen.getByLabelText('Child 2 age'), { target: { value: '8' } })
+
+    const modal = screen.getByRole('dialog')
+    fireEvent.change(modal.querySelector('input[type="date"]'), { target: { value: '2027-02-15' } })
+    fireEvent.click(screen.getAllByRole('button', { name: /Create Booking/i })[1])
+
+    expect(setBookings).toHaveBeenCalledTimes(1)
+    const createdList = setBookings.mock.calls[0][0]
+    expect(createdList[0].adults).toBe(2)
+    expect(createdList[0].children).toBe(2)
+    expect(createdList[0].childAges).toEqual([4, 8])
+
+    // Click existing booking row to view detail & verify child ages display
+    fireEvent.click(screen.getByText('BK-900'))
+    expect(screen.getByText(/Child ages: Under 1 yr, 5 yrs/i)).toBeInTheDocument()
+
+    // Open Edit Booking modal and verify pre-filled child ages
+    fireEvent.click(screen.getByRole('button', { name: /Edit Booking/i }))
+    expect(screen.getByLabelText('Child 1 age').value).toBe('0')
+    expect(screen.getByLabelText('Child 2 age').value).toBe('5')
   })
 })

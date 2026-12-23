@@ -9,6 +9,7 @@ import { SmartMarkdown } from '../utils/markdownUtils'
 import { formatTravelMarkdown, flattenBulletedItems } from '../utils/markdownHelpers'
 import { validatePrice, validateInteger } from '../utils/validation'
 import { formatCurrency, getCurrencySymbol } from '../utils/currency'
+import CurrencySegmentedControl from './CurrencySegmentedControl'
 import OptimizedImage from './OptimizedImage'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
@@ -1917,25 +1918,15 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                         />
                       </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Currency</label>
-                        <select
-                          aria-label="Package Currency"
-                          value={pkgCurrency}
-                          onChange={(e) => setPkgCurrency(e.target.value)}
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs font-bold text-stone-800 outline-none"
-                        >
-                          <option value="INR">INR (₹)</option>
-                          <option value="USD">USD ($)</option>
-                          <option value="EUR">EUR (€)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Formatted</label>
-                        <div className="h-[38px] flex items-center px-2.5 bg-amber-50/70 border border-amber-200/80 rounded-lg text-[11px] font-bold text-amber-800 truncate">
-                          {formatZeroPaddedDuration(pkgDays, pkgNights)}
-                        </div>
-                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Currency</label>
+                      <CurrencySegmentedControl
+                        value={pkgCurrency}
+                        onChange={setPkgCurrency}
+                        ariaLabel="Package Currency"
+                      />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -2843,25 +2834,15 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           />
                         </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Currency</label>
-                          <select
-                            aria-label="Edit Package Currency"
-                            value={editPkgCurrency}
-                            onChange={(e) => setEditPkgCurrency(e.target.value)}
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs font-bold text-stone-800 outline-none"
-                          >
-                            <option value="INR">INR (₹)</option>
-                            <option value="USD">USD ($)</option>
-                            <option value="EUR">EUR (€)</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Formatted</label>
-                          <div className="h-[38px] flex items-center px-2.5 bg-amber-50/70 border border-amber-200/80 rounded-lg text-[11px] font-bold text-amber-800 truncate">
-                            {formatZeroPaddedDuration(editPkgDays, editPkgNights)}
-                          </div>
-                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Currency</label>
+                        <CurrencySegmentedControl
+                          value={editPkgCurrency}
+                          onChange={setEditPkgCurrency}
+                          ariaLabel="Edit Package Currency"
+                        />
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">

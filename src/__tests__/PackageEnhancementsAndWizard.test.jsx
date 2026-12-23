@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import PackagesPage from '../components/PackagesPage'
 
 const basePkg = {
@@ -53,9 +53,12 @@ describe('PackagesPage Wizard, Multi-Currency, Highlights Parity, Visibility & R
 
     // Step 1: Basic
     fireEvent.change(screen.getByPlaceholderText(/Tuscan Gastronomy/i), { target: { value: 'Kenya Expedition' } })
-    const currencySelect = screen.getByLabelText('Package Currency')
-    fireEvent.change(currencySelect, { target: { value: 'USD' } })
-    expect(currencySelect.value).toBe('USD')
+    expect(screen.queryByText('Formatted')).not.toBeInTheDocument()
+    const currencyGroup = screen.getByRole('radiogroup', { name: 'Package Currency' })
+    const usdBtn = within(currencyGroup).getByRole('radio', { name: 'USD ($)' })
+    fireEvent.click(usdBtn)
+    expect(usdBtn).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText(/Base Price \(USD\)/i)).toBeInTheDocument()
 
     // Enable Scheduled Departure and add a second date range
     fireEvent.click(screen.getByLabelText(/Mark as Scheduled Departure/i))

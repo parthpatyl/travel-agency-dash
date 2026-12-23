@@ -8,6 +8,7 @@ import { validatePrice, validateInteger } from '../utils/validation'
 import { DEFAULT_FALLBACK_IMAGE } from '../utils/image'
 import OptimizedImage from './OptimizedImage'
 import { formatCurrency, getCurrencySymbol } from '../utils/currency'
+import CurrencySegmentedControl from './CurrencySegmentedControl'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -533,21 +534,16 @@ export default function CorporatePackagesPage({ corporatePackages, setCorporateP
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                          <label htmlFor="corp-currency-select" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Currency</label>
-                          <select
-                            id="corp-currency-select"
-                            aria-label="Corporate Package Currency"
-                            value={form.currency || 'INR'}
-                            onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                            className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm font-bold text-stone-850 outline-none transition-all"
-                          >
-                            <option value="INR">INR (₹)</option>
-                            <option value="USD">USD ($)</option>
-                            <option value="EUR">EUR (€)</option>
-                          </select>
-                        </div>
+                      <div>
+                        <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Currency</label>
+                        <CurrencySegmentedControl
+                          value={form.currency || 'INR'}
+                          onChange={(currency) => setForm({ ...form, currency })}
+                          ariaLabel="Corporate Package Currency"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label htmlFor="corp-starting-price" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
                             Starting Price ({getCurrencySymbol(form.currency || 'INR')})

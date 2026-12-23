@@ -4,6 +4,8 @@ import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validateEmail, validatePhone, validateName, validatePrice, validateGuests } from '../utils/validation'
 import { formatCurrency } from '../utils/currency'
+import TravellersSelector from './TravellersSelector'
+import { syncChildAges, formatChildAgeLabel } from '../utils/travellers'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
@@ -78,6 +80,7 @@ export default function BookingsPage({
   const [editDate, setEditDate] = useState('')
   const [editAdults, setEditAdults] = useState('1')
   const [editChildren, setEditChildren] = useState('0')
+  const [editChildAges, setEditChildAges] = useState([])
   const [editStatus, setEditStatus] = useState('Pending')
   const [editDirectives, setEditDirectives] = useState('')
 
@@ -89,6 +92,7 @@ export default function BookingsPage({
   const [newDate, setNewDate] = useState('')
   const [newAdults, setNewAdults] = useState('1')
   const [newChildren, setNewChildren] = useState('0')
+  const [newChildAges, setNewChildAges] = useState([])
   const [newStatus, setNewStatus] = useState('Pending')
   const [newPaymentMethod, setNewPaymentMethod] = useState('Bank Transfer')
   const [newPaymentStatus, setNewPaymentStatus] = useState('Pending')
@@ -162,6 +166,8 @@ export default function BookingsPage({
     if (bookingDraft.guests || bookingDraft.adults !== undefined || bookingDraft.children !== undefined) {
       setNewAdults(String(draftAdults))
       setNewChildren(String(draftChildren))
+      const draftAges = Array.isArray(bookingDraft.childAges) ? bookingDraft.childAges : []
+      setNewChildAges(draftChildren > 0 ? syncChildAges(draftAges, draftChildren) : [])
     }
     if (bookingDraft.package) {
       setNewPackage(bookingDraft.package)
@@ -331,6 +337,8 @@ export default function BookingsPage({
       ? editDirectives.split(',').map(s => s.trim()).filter(Boolean)
       : []
 
+    const resolvedEditChildAges = editChildrenNum > 0 ? syncChildAges(editChildAges, editChildrenNum) : []
+
     // For operations: detect pricing changes — if amount or discount changed, route through approval
     const isOperations = user && roleHas(user.role, 'write:bookings') && !roleHas(user.role, 'write:bookings.pricing')
     if (isOperations) {
@@ -357,6 +365,7 @@ export default function BookingsPage({
               guests: newGuestCount,
               adults: editAdultsNum,
               children: editChildrenNum,
+              childAges: resolvedEditChildAges,
               notes: 'Pricing change — requires admin approval',
               specialDirectives: parsedDirectives
             })
@@ -405,6 +414,7 @@ export default function BookingsPage({
       guests: newGuestCount,
       adults: editAdultsNum,
       children: editChildrenNum,
+      childAges: resolvedEditChildAges,
       specialDirectives: parsedDirectives,
       progress: updatedProgress,
       ...(finalReason ? { cancellationReason: finalReason } : {})
@@ -459,6 +469,7 @@ export default function BookingsPage({
           guests: newGuestCount,
           adults: editAdultsNum,
           children: editChildrenNum,
+          childAges: resolvedEditChildAges,
           specialDirectives: parsedDirectives,
           cancellationReason: finalReason || editBookingObj.cancellationReason
         })
@@ -643,6 +654,7 @@ export default function BookingsPage({
       return
     }
     const totalGuestCount = newAdultsNum + newChildrenNum
+    const resolvedNewChildAges = newChildrenNum > 0 ? syncChildAges(newChildAges, newChildrenNum) : []
     
     let activeClientName = newClient
     if (clientMode === 'new') {
@@ -682,10 +694,11 @@ export default function BookingsPage({
         travelDate: newDate,
         adults: newAdultsNum,
         children: newChildrenNum,
+        childAges: resolvedNewChildAges,
         guests: totalGuestCount,
         nextTrip: newDate ? formatDate(newDate) : 'Pending',
         lastContact: new Date().toISOString().split('T')[0],
-        preferences: { accommodations: '5-Star Luxury', dietary: 'None', travelDestination: newPackage, travelDate: newDate, adults: newAdultsNum, children: newChildrenNum },
+        preferences: { accommodations: '5-Star Luxury', dietary: 'None', travelDestination: newPackage, travelDate: newDate, adults: newAdultsNum, children: newChildrenNum, childAges: resolvedNewChildAges },
         logs: [
           {
             time: new Date().toISOString().replace('T', ' ').substring(0, 16),
@@ -761,6 +774,7 @@ export default function BookingsPage({
       guests: guestCount,
       adults: newAdultsNum,
       children: newChildrenNum,
+      childAges: resolvedNewChildAges,
       specialDirectives: parsedDirectives,
       progress: initialProgress
     }
@@ -806,6 +820,7 @@ export default function BookingsPage({
     setNewDate('')
     setNewAdults('1')
     setNewChildren('0')
+    setNewChildAges([])
     setNewStatus('Pending')
     setNewDirectives('')
     setShowAddForm(false)
@@ -1223,6 +1238,7 @@ export default function BookingsPage({
                           {(() => {
                             const bAdults = Number(selectedBooking.adults ?? selectedBooking.guests ?? 1)
                             const bChildren = Number(selectedBooking.children ?? 0)
+                            const bChildAges = Array.isArray(selectedBooking.childAges) ? selectedBooking.childAges : []
                             const bTotal = (selectedBooking.adults !== undefined || selectedBooking.children !== undefined)
                               ? (bAdults + bChildren)
                               : (Number(selectedBooking.guests) || 1)
@@ -1235,6 +1251,11 @@ export default function BookingsPage({
                                 <span className="text-[10px] text-stone-500 font-medium">
                                   {bAdults} {bAdults === 1 ? 'Adult' : 'Adults'}, {bChildren} {bChildren === 1 ? 'Child' : 'Children'}
                                 </span>
+                                {bChildren > 0 && bChildAges.length > 0 && (
+                                  <span className="block text-[10px] text-amber-700 font-medium mt-0.5">
+                                    Child ages: {bChildAges.slice(0, bChildren).map(formatChildAgeLabel).join(', ')}
+                                  </span>
+                                )}
                               </div>
                             )
                           })()}
@@ -1606,8 +1627,10 @@ export default function BookingsPage({
                     setEditAmount(String(selectedBooking.amount))
                     setEditDiscount(String(selectedBooking.discountValue ?? ''))
                     setEditDate(parseDateToInputFormat(selectedBooking.date))
+                    const editChildNum = Number(selectedBooking.children ?? 0)
                     setEditAdults(String(selectedBooking.adults ?? selectedBooking.guests ?? 1))
-                    setEditChildren(String(selectedBooking.children ?? 0))
+                    setEditChildren(String(editChildNum))
+                    setEditChildAges(editChildNum > 0 ? syncChildAges(selectedBooking.childAges || [], editChildNum) : [])
                     setEditStatus(selectedBooking.status)
                     setEditCancellationReason(selectedBooking.cancellationReason || 'Price too high / Budget constraints')
                     setEditDirectives((selectedBooking.specialDirectives || []).join(', '))
@@ -1811,52 +1834,28 @@ export default function BookingsPage({
                         </div>
                       </div>
 
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Travellers</label>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            Total Guests: {totalNewGuests}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Adults</label>
-                            <input
-                              type="number"
-                              min="1"
-                              required
-                              value={newAdults}
-                              onChange={(e) => {
-                                setNewAdults(e.target.value)
-                                if (selectedNewPkg) {
-                                  const nextAdults = Math.max(1, parseInt(e.target.value, 10) || 1)
-                                  const nextChildren = Math.max(0, parseInt(newChildren, 10) || 0)
-                                  setNewAmount(String((selectedNewPkg.basePrice || 0) * (nextAdults + nextChildren)))
-                                }
-                              }}
-                              className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Children</label>
-                            <input
-                              type="number"
-                              min="0"
-                              required
-                              value={newChildren}
-                              onChange={(e) => {
-                                setNewChildren(e.target.value)
-                                if (selectedNewPkg) {
-                                  const nextAdults = Math.max(1, parseInt(newAdults, 10) || 1)
-                                  const nextChildren = Math.max(0, parseInt(e.target.value, 10) || 0)
-                                  setNewAmount(String((selectedNewPkg.basePrice || 0) * (nextAdults + nextChildren)))
-                                }
-                              }}
-                              className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none transition-all"
-                            />
-                          </div>
-                        </div>
-                      </div>
+                      <TravellersSelector
+                        adults={newAdults}
+                        childrenCount={newChildren}
+                        childAges={newChildAges}
+                        idPrefix="new-booking"
+                        onAdultsChange={(nextAdults) => {
+                          setNewAdults(String(nextAdults))
+                          if (selectedNewPkg) {
+                            const nextChildren = Math.max(0, parseInt(newChildren, 10) || 0)
+                            setNewAmount(String((selectedNewPkg.basePrice || 0) * (nextAdults + nextChildren)))
+                          }
+                        }}
+                        onChildrenChange={(nextChildren, nextAges) => {
+                          setNewChildren(String(nextChildren))
+                          setNewChildAges(nextAges)
+                          if (selectedNewPkg) {
+                            const nextAdults = Math.max(1, parseInt(newAdults, 10) || 1)
+                            setNewAmount(String((selectedNewPkg.basePrice || 0) * (nextAdults + nextChildren)))
+                          }
+                        }}
+                        onChildAgesChange={setNewChildAges}
+                      />
                     </>
                   )
                 })()}
@@ -2042,52 +2041,28 @@ export default function BookingsPage({
                       </div>
                     </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">Travellers</label>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          Total Guests: {totalEditGuests}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Adults</label>
-                          <input
-                            type="number"
-                            min="1"
-                            required
-                            value={editAdults}
-                            onChange={(e) => {
-                              setEditAdults(e.target.value)
-                              if (selectedEditPkg) {
-                                const nextAdults = Math.max(1, parseInt(e.target.value, 10) || 1)
-                                const nextChildren = Math.max(0, parseInt(editChildren, 10) || 0)
-                                setEditAmount((selectedEditPkg.basePrice * (nextAdults + nextChildren)).toString())
-                              }
-                            }}
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Children</label>
-                          <input
-                            type="number"
-                            min="0"
-                            required
-                            value={editChildren}
-                            onChange={(e) => {
-                              setEditChildren(e.target.value)
-                              if (selectedEditPkg) {
-                                const nextAdults = Math.max(1, parseInt(editAdults, 10) || 1)
-                                const nextChildren = Math.max(0, parseInt(e.target.value, 10) || 0)
-                                setEditAmount((selectedEditPkg.basePrice * (nextAdults + nextChildren)).toString())
-                              }
-                            }}
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                    <TravellersSelector
+                      adults={editAdults}
+                      childrenCount={editChildren}
+                      childAges={editChildAges}
+                      idPrefix="edit-booking"
+                      onAdultsChange={(nextAdults) => {
+                        setEditAdults(String(nextAdults))
+                        if (selectedEditPkg) {
+                          const nextChildren = Math.max(0, parseInt(editChildren, 10) || 0)
+                          setEditAmount((selectedEditPkg.basePrice * (nextAdults + nextChildren)).toString())
+                        }
+                      }}
+                      onChildrenChange={(nextChildren, nextAges) => {
+                        setEditChildren(String(nextChildren))
+                        setEditChildAges(nextAges)
+                        if (selectedEditPkg) {
+                          const nextAdults = Math.max(1, parseInt(editAdults, 10) || 1)
+                          setEditAmount((selectedEditPkg.basePrice * (nextAdults + nextChildren)).toString())
+                        }
+                      }}
+                      onChildAgesChange={setEditChildAges}
+                    />
                   </>
                 )
               })()}

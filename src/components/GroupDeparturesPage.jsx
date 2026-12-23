@@ -5,6 +5,7 @@ import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { validatePrice, validateInteger, validateNumber } from '../utils/validation'
 import { formatCurrency, getCurrencySymbol } from '../utils/currency'
+import CurrencySegmentedControl from './CurrencySegmentedControl'
 
 const API_URL_DEFAULT = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -709,7 +710,15 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                               className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-800 outline-none"
                             />
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Currency</label>
+                            <CurrencySegmentedControl
+                              value={newPkgCurrency}
+                              onChange={setNewPkgCurrency}
+                              ariaLabel="New Package Currency"
+                            />
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                               <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Duration (Days)</label>
                               <input
@@ -727,19 +736,6 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                                 }}
                                 className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm text-stone-800 outline-none"
                               />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Currency</label>
-                              <select
-                                aria-label="New Package Currency"
-                                value={newPkgCurrency}
-                                onChange={(e) => setNewPkgCurrency(e.target.value)}
-                                className="w-full bg-white border border-stone-300 focus:border-amber-500 rounded-lg p-3 text-sm font-bold text-stone-800 outline-none"
-                              >
-                                <option value="INR">INR (₹)</option>
-                                <option value="USD">USD ($)</option>
-                                <option value="EUR">EUR (€)</option>
-                              </select>
                             </div>
                             <div>
                               <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Price ({getCurrencySymbol(newPkgCurrency)})</label>

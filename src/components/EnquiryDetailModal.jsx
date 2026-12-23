@@ -205,6 +205,9 @@ export default function EnquiryDetailModal({
 
     const enqAdults = enquiry.adults ?? enquiry.preferences?.adults
     const enqChildren = enquiry.children ?? enquiry.preferences?.children
+    const rawChildAges = Array.isArray(enquiry.childAges) && enquiry.childAges.length > 0
+      ? enquiry.childAges
+      : (Array.isArray(enquiry.preferences?.childAges) ? enquiry.preferences.childAges : [])
     const adultsCount = Number(enqAdults ?? enquiry.guests ?? 1)
     const childrenCount = Number(enqChildren ?? 0)
     const totalGuests = (enqAdults !== undefined || enqChildren !== undefined)
@@ -219,6 +222,7 @@ export default function EnquiryDetailModal({
       guests: totalGuests,
       adults: adultsCount,
       children: childrenCount,
+      childAges: childrenCount > 0 ? rawChildAges.slice(0, childrenCount) : [],
       date: enquiry.travelDate,
       notes: enquiry.notes
     })

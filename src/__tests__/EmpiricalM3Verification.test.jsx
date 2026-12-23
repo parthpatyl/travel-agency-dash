@@ -574,9 +574,8 @@ describe('Empirical Verification Suite — Milestone 3 (Challenger Verification)
       const dateInput = modal.querySelector('input[type="date"]')
       fireEvent.change(dateInput, { target: { value: '2026-10-15' } })
 
-      // Enter guests
-      const guestsInput = modal.querySelector('input[type="number"]')
-      fireEvent.change(guestsInput, { target: { value: '3' } })
+      // Enter guests via TravellersSelector stepper
+      fireEvent.click(screen.getByRole('button', { name: /increase adults/i }))
 
       // Select Lead Source = Referral
       const sourceSelect = screen.getByLabelText(/lead acquisition source/i)

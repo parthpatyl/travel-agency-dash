@@ -6,6 +6,8 @@ import { validateEmail, validatePhone, validateName } from '../utils/validation'
 import { formatCurrency } from '../utils/currency'
 import { DEFAULT_AVATAR_IMAGE } from '../utils/image'
 import OptimizedImage from './OptimizedImage'
+import TravellersSelector from './TravellersSelector'
+import { syncChildAges, formatChildAgeLabel, formatChildAgeShort } from '../utils/travellers'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const DEFAULT_AVATAR = DEFAULT_AVATAR_IMAGE
@@ -186,6 +188,12 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       ? Math.max(0, parseInt(explicitChildren, 10) || 0)
       : Math.max(0, parseInt(latestBooking?.children ?? 0, 10) || 0)
     const totalGuests = adults + children
+    const rawChildAges = Array.isArray(client.childAges) && client.childAges.length > 0
+      ? client.childAges
+      : (Array.isArray(client.preferences?.childAges)
+          ? client.preferences.childAges
+          : (Array.isArray(latestBooking?.childAges) ? latestBooking.childAges : []))
+    const childAges = children > 0 ? syncChildAges(rawChildAges, children) : []
     const guestBreakdown = `${totalGuests} ${totalGuests === 1 ? 'Guest' : 'Guests'} · ${adults} ${adults === 1 ? 'Adult' : 'Adults'}, ${children} ${children === 1 ? 'Child' : 'Children'}`
 
     return {
@@ -193,6 +201,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       travelDate,
       adults,
       children,
+      childAges,
       totalGuests,
       guestBreakdown,
       clientBookings,
@@ -258,6 +267,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const [newTravelDate, setNewTravelDate] = useState('')
   const [newAdults, setNewAdults] = useState('1')
   const [newChildren, setNewChildren] = useState('0')
+  const [newChildAges, setNewChildAges] = useState([])
   const [prefAirline, setPrefAirline] = useState('')
   const [prefSeat, setPrefSeat] = useState('Window')
   const [prefRoom, setPrefRoom] = useState('')
@@ -281,6 +291,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const [editTravelDate, setEditTravelDate] = useState('')
   const [editAdults, setEditAdults] = useState('1')
   const [editChildren, setEditChildren] = useState('0')
+  const [editChildAges, setEditChildAges] = useState([])
   const [editPrefAirline, setEditPrefAirline] = useState('')
   const [editPrefSeat, setEditPrefSeat] = useState('Window')
   const [editPrefRoom, setEditPrefRoom] = useState('')
@@ -389,6 +400,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     const destTrimmed = newTravelDestination.trim()
     const dateTrimmed = newTravelDate.trim()
 
+    const resolvedNewChildAges = childrenNum > 0 ? syncChildAges(newChildAges, childrenNum) : []
+
     const newClientObj = {
       id: `C-${crypto.randomUUID()}`,
       name: newName,
@@ -403,6 +416,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       travelDate: dateTrimmed,
       adults: adultsNum,
       children: childrenNum,
+      childAges: resolvedNewChildAges,
       guests: adultsNum + childrenNum,
       preferences: {
         airline: prefAirline || 'Standard Carrier',
@@ -412,7 +426,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
         travelDestination: destTrimmed,
         travelDate: dateTrimmed,
         adults: adultsNum,
-        children: childrenNum
+        children: childrenNum,
+        childAges: resolvedNewChildAges
       },
       passport: {
         number: passNo || 'Pending',
@@ -453,6 +468,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     setNewTravelDate('')
     setNewAdults('1')
     setNewChildren('0')
+    setNewChildAges([])
     setPrefAirline('')
     setPrefSeat('Window')
     setPrefRoom('')
@@ -479,8 +495,14 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     setEditPhone(client.phone)
     setEditTravelDestination(client.travelDestination || client.preferences?.travelDestination || '')
     setEditTravelDate(toDateInputValue(client.travelDate || client.preferences?.travelDate || ''))
-    setEditAdults(String(client.adults ?? client.preferences?.adults ?? 1))
-    setEditChildren(String(client.children ?? client.preferences?.children ?? 0))
+    const initAdults = client.adults ?? client.preferences?.adults ?? 1
+    const initChildren = Number(client.children ?? client.preferences?.children ?? 0)
+    const initAges = Array.isArray(client.childAges) && client.childAges.length > 0
+      ? client.childAges
+      : (Array.isArray(client.preferences?.childAges) ? client.preferences.childAges : [])
+    setEditAdults(String(initAdults))
+    setEditChildren(String(initChildren))
+    setEditChildAges(initChildren > 0 ? syncChildAges(initAges, initChildren) : [])
     setEditPrefAirline(client.preferences?.airline || '')
     setEditPrefSeat(client.preferences?.seat || 'Window')
     setEditPrefRoom(client.preferences?.room || '')
@@ -552,6 +574,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     const destTrimmed = editTravelDestination.trim()
     const dateTrimmed = editTravelDate.trim()
 
+    const resolvedEditChildAges = childrenNum > 0 ? syncChildAges(editChildAges, childrenNum) : []
+
     const updated = {
       ...selectedClient,
       name: editName,
@@ -562,8 +586,10 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
       travelDate: dateTrimmed,
       adults: adultsNum,
       children: childrenNum,
+      childAges: resolvedEditChildAges,
       guests: adultsNum + childrenNum,
       preferences: {
+        ...(selectedClient.preferences || {}),
         airline: editPrefAirline || 'Standard Carrier',
         seat: editPrefSeat,
         room: editPrefRoom || 'Standard King',
@@ -571,7 +597,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
         travelDestination: destTrimmed,
         travelDate: dateTrimmed,
         adults: adultsNum,
-        children: childrenNum
+        children: childrenNum,
+        childAges: resolvedEditChildAges
       },
       passport: {
         number: editPassNo || 'Pending',
@@ -844,6 +871,11 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                       <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl">
                         <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">No. of Guests</span>
                         <span className="text-xs font-bold text-stone-900 block">{tripSummary.guestBreakdown}</span>
+                        {tripSummary.children > 0 && tripSummary.childAges.length > 0 && (
+                          <span className="text-[10px] text-amber-700 font-medium block mt-1">
+                            Child ages: {tripSummary.childAges.map(formatChildAgeLabel).join(', ')}
+                          </span>
+                        )}
                       </div>
                       <div className="bg-[#FAF9F5] border border-stone-200/60 p-3.5 rounded-xl">
                         <span className="text-[9px] text-stone-400 font-bold uppercase block mb-1">Travel Destination</span>
@@ -1122,8 +1154,13 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                       )}
                       <div className="flex justify-between items-center gap-2">
                         <span className="text-stone-400 font-semibold shrink-0">Travellers:</span>
-                        <span className="font-semibold text-amber-800">
+                        <span className="font-semibold text-amber-800 text-right">
                           {cardTrip.adults} {cardTrip.adults === 1 ? 'Adult' : 'Adults'}, {cardTrip.children} {cardTrip.children === 1 ? 'Child' : 'Children'}
+                          {cardTrip.children > 0 && cardTrip.childAges.length > 0 && (
+                            <span className="block text-[10px] text-stone-500 font-medium">
+                              ({cardTrip.childAges.map(formatChildAgeShort).join(', ')})
+                            </span>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -1322,28 +1359,19 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Adults</label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={newAdults}
-                        onChange={(e) => setNewAdults(e.target.value)}
-                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Children</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={newChildren}
-                        onChange={(e) => setNewChildren(e.target.value)}
-                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg p-2.5 text-xs sm:text-sm text-stone-800 outline-none"
-                      />
-                    </div>
-                  </div>
+                  <TravellersSelector
+                    adults={newAdults}
+                    childrenCount={newChildren}
+                    childAges={newChildAges}
+                    idPrefix="new-client"
+                    showHeader={false}
+                    onAdultsChange={(nextAdults) => setNewAdults(String(nextAdults))}
+                    onChildrenChange={(nextChildren, nextAges) => {
+                      setNewChildren(String(nextChildren))
+                      setNewChildAges(nextAges)
+                    }}
+                    onChildAgesChange={setNewChildAges}
+                  />
                 </div>
 
                 {/* Preferences Section */}
@@ -1657,28 +1685,19 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Adults</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={editAdults}
-                      onChange={(e) => setEditAdults(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Children</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={editChildren}
-                      onChange={(e) => setEditChildren(e.target.value)}
-                      className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                    />
-                  </div>
-                </div>
+                <TravellersSelector
+                  adults={editAdults}
+                  childrenCount={editChildren}
+                  childAges={editChildAges}
+                  idPrefix="edit-client"
+                  showHeader={false}
+                  onAdultsChange={(nextAdults) => setEditAdults(String(nextAdults))}
+                  onChildrenChange={(nextChildren, nextAges) => {
+                    setEditChildren(String(nextChildren))
+                    setEditChildAges(nextAges)
+                  }}
+                  onChildAgesChange={setEditChildAges}
+                />
               </div>
 
               {/* Preferences Section */}

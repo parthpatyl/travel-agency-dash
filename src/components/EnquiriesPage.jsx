@@ -4,6 +4,8 @@ import * as XLSX from 'xlsx'
 import { validateEmail, validatePhone, validateName, sanitizeSpreadsheetRows } from '../utils/validation'
 import { generateWhatsAppUrl, getPackageUrl } from '../utils/commsPipeline'
 import EmailPreviewModal from './EmailPreviewModal'
+import TravellersSelector from './TravellersSelector'
+import { syncChildAges, formatChildAgeShort } from '../utils/travellers'
 
 const MailIcon = ({ className = 'w-3.5 h-3.5' }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -179,19 +181,6 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
     return null
   }
 
-  const handleChildrenChange = (val) => {
-    setChildren(val)
-    const count = Math.max(0, Math.min(50, parseInt(val, 10) || 0))
-    setChildAges((prev) => {
-      if (count === 0) return []
-      const next = [...prev.slice(0, count)]
-      while (next.length < count) {
-        next.push(1)
-      }
-      return next
-    })
-  }
-
   const handleCreateEnquiry = async (e) => {
     e.preventDefault()
 
@@ -211,12 +200,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       return
     }
     const totalGuests = adultsCount + childrenCount
-    const resolvedChildAges = childrenCount > 0
-      ? Array.from({ length: childrenCount }, (_, idx) => {
-          const age = Number(childAges[idx])
-          return Number.isInteger(age) && age >= 0 && age <= 17 ? age : 1
-        })
-      : []
+    const resolvedChildAges = childrenCount > 0 ? syncChildAges(childAges, childrenCount) : []
 
     let clientName
     let clientEmail
@@ -581,79 +565,18 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                   />
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">Travellers</label>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                      Total Guests: {(Math.max(1, parseInt(adults, 10) || 1)) + (Math.max(0, parseInt(children, 10) || 0))}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Adults</label>
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={adults}
-                        onChange={(e) => setAdults(e.target.value)}
-                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">Children</label>
-                      <input
-                        type="number"
-                        min="0"
-                        required
-                        value={children}
-                        onChange={(e) => handleChildrenChange(e.target.value)}
-                        className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-                  {(parseInt(children, 10) || 0) > 0 && (
-                    <div className="mt-3 pt-3 border-t border-stone-200/70">
-                      <span className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-2">
-                        Children Ages (at travel time)
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {Array.from({ length: Math.min(50, parseInt(children, 10) || 0) }, (_, idx) => (
-                          <div key={idx} className="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
-                            <label htmlFor={`enquiry-child-age-${idx}`} className="text-xs font-semibold text-stone-700">
-                              Child {idx + 1}
-                            </label>
-                            <select
-                              id={`enquiry-child-age-${idx}`}
-                              aria-label={`Child ${idx + 1} age`}
-                              value={childAges[idx] ?? 1}
-                              onChange={(e) => {
-                                const ageVal = parseInt(e.target.value, 10)
-                                setChildAges((prev) => {
-                                  const next = [...prev]
-                                  while (next.length <= idx) next.push(1)
-                                  next[idx] = Number.isNaN(ageVal) ? 1 : ageVal
-                                  return next
-                                })
-                              }}
-                              className="bg-white border border-stone-300 focus:border-amber-500 rounded-md px-2.5 py-1 text-xs font-medium text-stone-800 outline-none"
-                            >
-                              <option value={0}>Under 1 yr</option>
-                              {Array.from({ length: 17 }, (_, ageIdx) => {
-                                const age = ageIdx + 1
-                                return (
-                                  <option key={age} value={age}>
-                                    {age} {age === 1 ? 'yr' : 'yrs'}
-                                  </option>
-                                )
-                              })}
-                            </select>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <TravellersSelector
+                  adults={adults}
+                  childrenCount={children}
+                  childAges={childAges}
+                  idPrefix="enquiry"
+                  onAdultsChange={(nextAdults) => setAdults(String(nextAdults))}
+                  onChildrenChange={(nextChildren, nextAges) => {
+                    setChildren(String(nextChildren))
+                    setChildAges(nextAges)
+                  }}
+                  onChildAgesChange={setChildAges}
+                />
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Accommodation Class</label>
@@ -937,7 +860,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                             ? enq.childAges
                             : (Array.isArray(enq.preferences?.childAges) ? enq.preferences.childAges : [])
                           const agesText = childrenCount > 0 && rawChildAges.length > 0
-                            ? ` (${rawChildAges.slice(0, childrenCount).map((a) => (Number(a) === 0 ? '<1y' : `${Number(a)}y`)).join(', ')})`
+                            ? ` (${rawChildAges.slice(0, childrenCount).map(formatChildAgeShort).join(', ')})`
                             : ''
                           const hasSplit = eAdults !== undefined || eChildren !== undefined
                           return (
