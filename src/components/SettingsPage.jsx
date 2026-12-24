@@ -42,6 +42,7 @@ export default function SettingsPage({
   // ─────────────────────────────────────────────
   const [editingOfferId, setEditingOfferId] = useState(null)
   const [isOfferFormOpen, setIsOfferFormOpen] = useState(false)
+  const [bannerSlotFilter, setBannerSlotFilter] = useState('all')
   const [offerForm, setOfferForm] = useState({
     title: '',
     subtitle: '',
@@ -49,7 +50,10 @@ export default function SettingsPage({
     linkUrl: '',
     buttonText: 'Explore Offer',
     placement: 'after_highlights',
+    style: 'showcase',
     badgeText: '',
+    startDate: '',
+    endDate: '',
     isActive: true
   })
 
@@ -258,12 +262,19 @@ export default function SettingsPage({
       return
     }
     const currentOffers = settings.specialOffers ?? []
+    if (offerForm.startDate && offerForm.endDate && offerForm.startDate > offerForm.endDate) {
+      if (addNotification) addNotification('End Date must be on or after Start Date', 'warning')
+      return
+    }
     const payload = {
       ...offerForm,
       linkUrl: offerForm.linkUrl || offerForm.targetPage || 'destinations',
       buttonText: offerForm.buttonText || 'Explore Offer',
       placement: offerForm.placement || 'after_highlights',
+      style: offerForm.style || 'showcase',
       badgeText: (offerForm.badgeText || '').trim(),
+      startDate: offerForm.startDate || '',
+      endDate: offerForm.endDate || '',
       isActive: offerForm.isActive !== false
     }
     let updatedOffers
@@ -282,6 +293,7 @@ export default function SettingsPage({
       changes: [
         { label: 'Offer Title', newVal: offerForm.title },
         { label: 'Placement Slot', newVal: payload.placement === 'after_packages' ? 'After Packages (Before Departures)' : 'After Highlights (Above Packages)' },
+        { label: 'Banner Style', newVal: payload.style === 'compact' ? 'Compact Strip' : 'Showcase Card' },
         { label: 'Offer Redirect Link', newVal: payload.linkUrl },
         { label: 'Banner Image', newVal: offerForm.imageUrl }
       ]
@@ -293,11 +305,36 @@ export default function SettingsPage({
       linkUrl: '',
       buttonText: 'Explore Offer',
       placement: 'after_highlights',
+      style: 'showcase',
       badgeText: '',
+      startDate: '',
+      endDate: '',
       isActive: true
     })
     setEditingOfferId(null)
     setIsOfferFormOpen(false)
+  }
+
+  const handleMoveOffer = (id, direction) => {
+    if (!canWriteSettings) {
+      if (addNotification) addNotification('You do not have permission to modify settings', 'error')
+      return
+    }
+    const currentOffers = [...(settings.specialOffers ?? [])]
+    const targetIdx = currentOffers.findIndex(o => o.id === id)
+    if (targetIdx === -1) return
+    const slot = currentOffers[targetIdx].placement || 'after_highlights'
+    const slotIndices = currentOffers
+      .map((o, idx) => ((o.placement || 'after_highlights') === slot ? idx : -1))
+      .filter(idx => idx !== -1)
+    const posInSlot = slotIndices.indexOf(targetIdx)
+    const swapPosInSlot = posInSlot + direction
+    if (swapPosInSlot < 0 || swapPosInSlot >= slotIndices.length) return
+    const swapIdx = slotIndices[swapPosInSlot]
+    const temp = currentOffers[targetIdx]
+    currentOffers[targetIdx] = currentOffers[swapIdx]
+    currentOffers[swapIdx] = temp
+    setSettings({ ...settings, specialOffers: currentOffers })
   }
 
   const handleToggleOfferActive = (id) => {
@@ -1449,8 +1486,11 @@ export default function SettingsPage({
                     imageUrl: '',
                     buttonText: 'Explore Offer',
                     linkUrl: '',
-                    placement: 'after_highlights',
+                    placement: bannerSlotFilter === 'after_packages' ? 'after_packages' : 'after_highlights',
+                    style: 'showcase',
                     badgeText: '',
+                    startDate: '',
+                    endDate: '',
                     isActive: true
                   })
                   setIsOfferFormOpen(true)
@@ -1580,6 +1620,17 @@ export default function SettingsPage({
                     </select>
                   </div>
                   <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-1">Banner Style</label>
+                    <select
+                      value={offerForm.style || 'showcase'}
+                      onChange={(e) => setOfferForm({ ...offerForm, style: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg text-stone-700"
+                    >
+                      <option value="showcase">Showcase Card (Full Stacked Hero)</option>
+                      <option value="compact">Compact Strip (Short Editorial Bar)</option>
+                    </select>
+                  </div>
+                  <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">Badge Label (Optional)</label>
                     <input
                       type="text"
@@ -1587,6 +1638,27 @@ export default function SettingsPage({
                       onChange={(e) => setOfferForm({ ...offerForm, badgeText: e.target.value })}
                       placeholder={offerForm.placement === 'after_packages' ? 'Featured Spotlight' : 'Special Offer'}
                       className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-1">Start Date (Optional)</label>
+                    <input
+                      type="date"
+                      value={offerForm.startDate || ''}
+                      onChange={(e) => setOfferForm({ ...offerForm, startDate: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg text-stone-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-1">End Date (Optional)</label>
+                    <input
+                      type="date"
+                      value={offerForm.endDate || ''}
+                      onChange={(e) => setOfferForm({ ...offerForm, endDate: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg text-stone-700"
                     />
                   </div>
                   <label className="flex items-center gap-2 px-3 py-1.5 bg-white border border-stone-200 rounded-lg cursor-pointer select-none">
@@ -1618,80 +1690,159 @@ export default function SettingsPage({
               </form>
             )}
 
-            {/* Existing Offers Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {(settings.specialOffers || []).map((offer) => (
-                <div key={offer.id} className="p-4 bg-stone-50 border border-stone-200/80 rounded-xl flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {offer.imageUrl && (
-                      <OptimizedImage
-                        src={offer.imageUrl}
-                        fallback="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80"
-                        alt={offer.title}
-                        width={320}
-                        sizes="48px"
-                        className="w-12 h-12 object-cover rounded-lg border border-stone-200 shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h4 className="text-xs font-bold text-stone-900 truncate">{offer.title}</h4>
-                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                          (offer.placement || 'after_highlights') === 'after_packages'
-                            ? 'text-sky-700 bg-sky-50 border-sky-200/70'
-                            : 'text-stone-600 bg-white border-stone-200'
-                        }`}>
-                          {(offer.placement || 'after_highlights') === 'after_packages' ? 'Before Departures' : 'Above Packages'}
-                        </span>
-                        {offer.isActive === false && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-200 text-stone-600">
-                            Hidden
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-stone-500 truncate mt-0.5">{offer.subtitle}</p>
-                      {offer.linkUrl && (
-                        <span className="inline-block mt-1 text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60 font-mono truncate max-w-full">
-                          Target: {offer.linkUrl}
-                        </span>
-                      )}
-                    </div>
+            {/* Slot Filter Tabs */}
+            {(() => {
+              const allOffers = settings.specialOffers || []
+              const slot1Count = allOffers.filter(o => (o.placement || 'after_highlights') === 'after_highlights').length
+              const slot2Count = allOffers.filter(o => o.placement === 'after_packages').length
+              const now = new Date()
+              const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+              const visibleOffers = allOffers.filter(o =>
+                bannerSlotFilter === 'all' ? true : (o.placement || 'after_highlights') === bannerSlotFilter
+              )
+
+              return (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { id: 'all', label: `All Slots (${allOffers.length})` },
+                      { id: 'after_highlights', label: `Slot 1: Above Packages (${slot1Count})` },
+                      { id: 'after_packages', label: `Slot 2: Before Departures (${slot2Count})` }
+                    ].map(tab => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setBannerSlotFilter(tab.id)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          bannerSlotFilter === tab.id
+                            ? 'bg-stone-900 text-white border-stone-900'
+                            : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleOfferActive(offer.id)}
-                      className="px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 rounded cursor-pointer"
-                    >
-                      {offer.isActive === false ? 'Show' : 'Hide'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOfferForm({
-                          ...offer,
-                          placement: offer.placement || 'after_highlights',
-                          badgeText: offer.badgeText || '',
-                          isActive: offer.isActive !== false
-                        })
-                        setEditingOfferId(offer.id)
-                        setIsOfferFormOpen(true)
-                      }}
-                      className="px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 rounded cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteOffer(offer.id)}
-                      className="px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-                    >
-                      Delete
-                    </button>
+
+                  {/* Existing Offers Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {visibleOffers.map((offer) => {
+                      const slotKey = offer.placement || 'after_highlights'
+                      const slotGroup = allOffers.filter(o => (o.placement || 'after_highlights') === slotKey)
+                      const posInSlot = slotGroup.findIndex(o => o.id === offer.id)
+                      const isScheduledFuture = Boolean(offer.startDate && todayStr < offer.startDate)
+                      const isExpired = Boolean(offer.endDate && todayStr > offer.endDate)
+
+                      return (
+                        <div key={offer.id} className="p-4 bg-stone-50 border border-stone-200/80 rounded-xl flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {offer.imageUrl && (
+                              <OptimizedImage
+                                src={offer.imageUrl}
+                                fallback="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80"
+                                alt={offer.title}
+                                width={320}
+                                sizes="48px"
+                                className="w-12 h-12 object-cover rounded-lg border border-stone-200 shrink-0"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h4 className="text-xs font-bold text-stone-900 truncate">{offer.title}</h4>
+                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                                  slotKey === 'after_packages'
+                                    ? 'text-sky-700 bg-sky-50 border-sky-200/70'
+                                    : 'text-stone-600 bg-white border-stone-200'
+                                }`}>
+                                  {slotKey === 'after_packages' ? 'Before Departures' : 'Above Packages'}
+                                </span>
+                                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-500">
+                                  {(offer.style || 'showcase') === 'compact' ? 'Compact' : 'Showcase'}
+                                </span>
+                                {offer.isActive === false && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-200 text-stone-600">
+                                    Hidden
+                                  </span>
+                                )}
+                                {isScheduledFuture && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                    Starts {offer.startDate}
+                                  </span>
+                                )}
+                                {isExpired && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
+                                    Ended {offer.endDate}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-stone-500 truncate mt-0.5">{offer.subtitle}</p>
+                              {offer.linkUrl && (
+                                <span className="inline-block mt-1 text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60 font-mono truncate max-w-full">
+                                  Target: {offer.linkUrl}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveOffer(offer.id, -1)}
+                              disabled={posInSlot <= 0}
+                              title="Move earlier in this slot"
+                              className="px-1.5 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-30 rounded cursor-pointer disabled:cursor-default"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveOffer(offer.id, 1)}
+                              disabled={posInSlot === -1 || posInSlot >= slotGroup.length - 1}
+                              title="Move later in this slot"
+                              className="px-1.5 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-30 rounded cursor-pointer disabled:cursor-default"
+                            >
+                              →
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleOfferActive(offer.id)}
+                              className="px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 rounded cursor-pointer"
+                            >
+                              {offer.isActive === false ? 'Show' : 'Hide'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOfferForm({
+                                  ...offer,
+                                  placement: offer.placement || 'after_highlights',
+                                  style: offer.style || 'showcase',
+                                  badgeText: offer.badgeText || '',
+                                  startDate: offer.startDate || '',
+                                  endDate: offer.endDate || '',
+                                  isActive: offer.isActive !== false
+                                })
+                                setEditingOfferId(offer.id)
+                                setIsOfferFormOpen(true)
+                              }}
+                              className="px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 rounded cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOffer(offer.id)}
+                              className="px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                </div>
-              ))}
-            </div>
+                </>
+              )
+            })()}
           </section>
 
           {/* Speciality Categories */}
