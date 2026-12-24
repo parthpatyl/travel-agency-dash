@@ -2235,7 +2235,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             return (
                               <label
                                 key={cat.id}
-                                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all ${
+                                className={`relative inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all ${
                                   isChecked
                                     ? 'bg-amber-600 text-white border-amber-650 shadow-xs'
                                     : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
@@ -2740,7 +2740,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => { setShowAddPackageForm(false); setBespokeMode(false); setAddFormTab('basic'); }}
+                    onClick={() => { setShowAddPackageForm(false); setBespokeMode(false); setAddFormTab('basic'); setPkgCategoryIds([]); }}
                     className="px-4 py-1.5 border border-stone-200 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
                   >
                     Cancel
@@ -3169,7 +3169,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               return (
                                 <label
                                   key={cat.id}
-                                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all ${
+                                  className={`relative inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all ${
                                     isChecked
                                       ? 'bg-amber-600 text-white border-amber-650 shadow-xs'
                                       : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
