@@ -65,8 +65,9 @@ export function saveSnoozedMap(map) {
 }
 
 export function inferCategory(notif) {
-  if (notif.category) return notif.category;
-  const text = (notif.text || notif.title || '').toLowerCase();
+  if (notif?.category) return notif.category;
+  const raw = notif?.text ?? notif?.title ?? '';
+  const text = (typeof raw === 'string' ? raw : String(raw?.message ?? raw?.text ?? '')).toLowerCase();
   if (notif.type === 'error' || text.includes('payment') || text.includes('failed') || text.includes('overdue')) {
     return 'payment';
   }
@@ -107,7 +108,8 @@ export function resolveNotificationTarget(notif, category) {
     };
   }
 
-  const text = (notif?.text || notif?.title || '').toLowerCase();
+  const raw = notif?.text ?? notif?.title ?? '';
+  const text = (typeof raw === 'string' ? raw : String(raw?.message ?? raw?.text ?? '')).toLowerCase();
   const cat = category || inferCategory(notif || {});
 
   if (notif?.link_type === 'booking' || notif?.link_type === 'enquiry' || cat === 'booking') {

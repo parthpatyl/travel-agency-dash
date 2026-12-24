@@ -1010,33 +1010,42 @@ function App() {
   }
 
   const addNotification = useCallback((text, type = 'system', link) => {
-    if (type === 'error' || type === 'warning' || type === 'success') {
+    const isObj = typeof text === 'object' && text !== null
+    const resolvedText = isObj
+      ? String(text.message ?? text.text ?? text.title ?? '')
+      : String(text ?? '')
+    const resolvedType = (isObj ? text.type : type) || 'system'
+    const resolvedLink = isObj ? (text.link ?? link) : link
+
+    if (!resolvedText.trim()) return
+
+    if (resolvedType === 'error' || resolvedType === 'warning' || resolvedType === 'success') {
       const id = `t-${Date.now()}-${Math.random()}`
-      setToasts(prev => [...prev, { id, text, type }])
-      const lifetime = type === 'error' ? 7000 : 5000
+      setToasts(prev => [...prev, { id, text: resolvedText, type: resolvedType }])
+      const lifetime = resolvedType === 'error' ? 7000 : 5000
       setTimeout(() => {
         setToasts(prev => prev.filter(t => t.id !== id))
       }, lifetime)
-      if (type === 'error' || type === 'warning') {
+      if (resolvedType === 'error' || resolvedType === 'warning') {
         return
       }
     }
 
     const newNotif = {
       id: Date.now(),
-      text,
+      text: resolvedText,
       time: 'Just now',
       unread: true,
-      type,
-      link_url: link || null,
-      link_type: link ? link.split(':')[0] : null
+      type: resolvedType,
+      link_url: resolvedLink || null,
+      link_type: resolvedLink ? String(resolvedLink).split(':')[0] : null
     }
     setNotificationsList(prev => [newNotif, ...prev])
 
     fetch(`${API_BASE_URL}/notifications`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ message: text, type, link }),
+      body: JSON.stringify({ message: resolvedText, type: resolvedType, link: resolvedLink }),
     }).catch(() => {})
   }, [authHeaders])
 
@@ -1360,7 +1369,6 @@ function App() {
               { id: 'groupDepartures', label: 'Group Departures', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z', visible: roleHas(user?.role, 'read:packages') },
               { id: 'reports', label: 'Reports', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z', visible: roleHas(user?.role, 'read:reports') },
               { id: 'settings', label: 'Website', icon: 'M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9', visible: roleHas(user?.role, 'read:settings') },
-              { id: 'navigation', label: 'Navigation CMS', icon: 'M4 6h16M4 12h16m-7 6h7', visible: roleHas(user?.role, 'read:settings') || roleHas(user?.role, 'write:settings') },
               ...(roleHas(user?.role, 'manage:users') ? [{ id: 'team', label: 'Team', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z' }] : []),
               ...(roleHas(user?.role, 'review:approvals') || roleHas(user?.role, 'submit:approvals') ? [{ id: 'approvals', label: 'Approvals', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' }] : []),
             ].filter(t => t.visible !== false).map((link) => (

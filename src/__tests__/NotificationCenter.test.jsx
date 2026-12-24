@@ -4,6 +4,8 @@ import NotificationCenter, {
   CriticalAlertBanner,
   InlineContextualNotice,
   groupNotifications,
+  inferCategory,
+  resolveNotificationTarget,
 } from '../components/NotificationCenter';
 
 const SAMPLE_NOTIFICATIONS = [
@@ -226,5 +228,11 @@ describe('NotificationCenter', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
     expect(onClearAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not crash when a notification has a non-string text payload', () => {
+    const malformed = { id: 'bad-1', text: { type: 'info', message: 'Booking update' }, unread: true };
+    expect(inferCategory(malformed)).toBe('booking');
+    expect(resolveNotificationTarget(malformed, 'booking')).toEqual({ link: 'tab:bookings', label: 'Bookings' });
   });
 });
