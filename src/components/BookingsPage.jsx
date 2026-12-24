@@ -880,6 +880,7 @@ export default function BookingsPage({
     const q = debouncedSearch.toLowerCase()
     const matchesSearch = (b.client || '').toLowerCase().includes(q) || 
                           (b.package || '').toLowerCase().includes(q) ||
+                          (b.shortRef || '').toLowerCase().includes(q) ||
                           (b.id || '').toLowerCase().includes(q)
     
     const matchesStatus = statusFilter === 'All' || b.status === statusFilter
@@ -1000,10 +1001,10 @@ export default function BookingsPage({
         )}
       </div>
 
-      {/* Filter and Content Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-        {/* Bookings List Panel (2/3 width) */}
-        <div className="xl:col-span-2 min-w-0 space-y-4">
+      {/* Filter and Full-Width Content */}
+      <div className="space-y-4">
+        {/* Bookings List Panel (100% width — details open in a slide-over drawer) */}
+        <div className="min-w-0 space-y-4">
           <div className="bg-white border border-stone-200/80 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
             {/* Search */}
             <div className="relative w-full md:w-64 lg:w-72 min-w-0">
@@ -1066,8 +1067,8 @@ export default function BookingsPage({
                                 </span>
                               )}
                             </div>
-                            <div className="font-mono text-[11px] text-stone-500 mt-0.5">
-                              {b.id}
+                            <div className="font-mono text-[11px] text-stone-500 mt-0.5" title={b.id}>
+                              {b.shortRef || b.id}
                               {b.guests > 1 && <span className="ml-1.5 text-[10px] text-stone-500">· {b.guests} guests</span>}
                             </div>
                           </div>
@@ -1154,8 +1155,8 @@ export default function BookingsPage({
                           selectedBooking?.id === b.id ? 'bg-amber-500/5 hover:bg-amber-500/5' : ''
                         }`}
                       >
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-stone-500 whitespace-nowrap">
-                          {b.id}
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-stone-500 whitespace-nowrap" title={b.id}>
+                          {b.shortRef || b.id}
                           {b.guests > 1 && <span className="ml-1.5 text-[9px] text-stone-500">· {b.guests} guests</span>}
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-stone-900 max-w-[160px]">
@@ -1242,13 +1243,23 @@ export default function BookingsPage({
           </div>
         </div>
 
-        {/* Selected Booking Drawer / Details Panel (1/3 width) */}
-        <div className="xl:col-span-1 min-w-0">
-          {selectedBooking ? (
-            <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-sm space-y-6 animate-in fade-in duration-200 sticky top-24">
+        {/* Selected Booking Slide-Over Drawer */}
+        {selectedBooking && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-0 z-[90] flex justify-end">
+            <div
+              className="fixed inset-0 bg-stone-900/40 backdrop-blur-[2px]"
+              onClick={() => setSelectedBooking(null)}
+              aria-hidden="true"
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Booking details for ${selectedBooking.shortRef || selectedBooking.id}`}
+              className="relative z-10 w-full max-w-md bg-white border-l border-stone-200/80 shadow-2xl h-full overflow-y-auto p-5 space-y-6 animate-in slide-in-from-right duration-200"
+            >
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="text-[10px] font-mono text-stone-400">{selectedBooking.id}</span>
+                  <span className="text-[10px] font-mono text-stone-400" title={selectedBooking.id}>{selectedBooking.shortRef || selectedBooking.id}</span>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-stone-900 tracking-tight">{selectedBooking.client}</h3>
                     {(selectedBooking.leadSource === 'Itinerary Download' || selectedBooking.isItineraryDownload || selectedBooking.source === 'itinerary_download') && (
@@ -1804,15 +1815,9 @@ export default function BookingsPage({
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="bg-stone-50 border border-dashed border-stone-300/60 rounded-2xl p-12 text-center text-stone-400 text-xs">
-              <svg className="w-10 h-10 mx-auto text-stone-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z" />
-              </svg>
-              Select a booking profile to view details, timelines, and payment options.
-            </div>
-          )}
-        </div>
+          </div>,
+          document.body
+        )}
       </div>
 
       {/* Add Booking Modal */}

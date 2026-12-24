@@ -626,10 +626,10 @@ describe('Live Admin Fixes & Accessibility Suite', () => {
     expect(cancelledBtn.className).toContain('text-stone-600')
     expect(cancelledBtn.parentElement.className).toContain('flex-wrap')
 
-    expect(container.querySelector('.xl\\:col-span-2.min-w-0')).not.toBeNull()
-    expect(container.querySelector('.xl\\:col-span-1.min-w-0')).not.toBeNull()
+    expect(container.querySelector('.min-w-0.space-y-4')).not.toBeNull()
 
     fireEvent.click(screen.getByText('BK-501'))
+    expect(screen.getByRole('dialog', { name: /Booking details for BK-501/i })).not.toBeNull()
     const phoneNode = screen.getByText('+91 98765 43210')
     expect(phoneNode.className).toContain('truncate')
     expect(phoneNode.closest('.flex-wrap')).not.toBeNull()
