@@ -605,15 +605,37 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                 <h3 id="group-dep-modal-title" className="text-base sm:text-lg font-bold text-stone-900 truncate">{editing ? 'Edit Group Departure' : 'Add Group Departure'}</h3>
                 <p className="text-[11px] sm:text-xs text-stone-500 font-light mt-0.5 truncate">Configure departure batch details, day-by-day itinerary schedule, slots, pricing, and inclusions</p>
               </div>
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditing(null) }}
-                className="p-1.5 rounded-lg hover:bg-stone-200/70 text-stone-400 hover:text-stone-600 transition-colors cursor-pointer shrink-0"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {editing && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sourcePkgId = editing.packageId || form.packageId
+                      setEditing(null)
+                      setForm((prev) => ({
+                        ...prev,
+                        packageId: sourcePkgId,
+                        departureDate: '',
+                        returnDate: '',
+                        slotsBooked: '0',
+                      }))
+                      setFormTab('details')
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    + Add Another Date
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setShowForm(false); setEditing(null) }}
+                  className="p-1.5 rounded-lg hover:bg-stone-200/70 text-stone-400 hover:text-stone-600 transition-colors cursor-pointer shrink-0"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             {/* Modal Navigation Tabs */}

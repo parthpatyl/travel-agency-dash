@@ -6,6 +6,7 @@ import { generateWhatsAppUrl, getPackageUrl } from '../utils/commsPipeline'
 import EmailPreviewModal from './EmailPreviewModal'
 import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeShort } from '../utils/travellers'
+import { roleHas } from '../utils/permissions'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 
 const MailIcon = ({ className = 'w-3.5 h-3.5' }) => (
@@ -40,7 +41,10 @@ const STATUS_COLORS = {
   converted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 }
 
-export default function EnquiriesPage({ API_URL, authHeaders, addNotification, onSelectEnquiry, clients = [], setClients, packages = [] }) {
+export default function EnquiriesPage({ API_URL, authHeaders, addNotification, onSelectEnquiry, clients = [], setClients, packages = [], user = { role: 'admin' } }) {
+  const canDelete = roleHas(user?.role, 'delete:bookings')
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
   const [enquiries, setEnquiries] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -434,6 +438,30 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
     }
   }
 
+  const handleDeleteEnquiry = async () => {
+    if (!deleteTarget || deletingId) return
+    setDeletingId(deleteTarget.id)
+    try {
+      const headers = typeof authHeadersRef.current === 'function' ? authHeadersRef.current() : (authHeadersRef.current || {})
+      const res = await fetch(`${API_URL}/api/enquiries/${encodeURIComponent(deleteTarget.id)}`, {
+        method: 'DELETE',
+        headers,
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setEnquiries((prev) => prev.filter((item) => item.id !== deleteTarget.id))
+        if (addNotificationRef.current) addNotificationRef.current('Enquiry deleted successfully', 'success')
+      } else if (addNotificationRef.current) {
+        addNotificationRef.current(json.message || json.error || 'Failed to delete enquiry', 'error')
+      }
+    } catch {
+      if (addNotificationRef.current) addNotificationRef.current('Network error deleting enquiry', 'error')
+    } finally {
+      setDeletingId(null)
+      setDeleteTarget(null)
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -792,17 +820,17 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
       ) : (
         <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="bg-stone-50 border-b border-stone-200">
-                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">ID</th>
-                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Customer</th>
-                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Lead Source</th>
-                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Destination</th>
-                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Travel Date</th>
-                  <th className="text-center px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Guests</th>
-                  <th className="text-center px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Status</th>
-                  <th className="text-right px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Submitted</th>
+                <tr className="bg-stone-50 border-b border-stone-200 text-xs">
+                  <th className="text-left px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Ref ID</th>
+                  <th className="text-left px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Customer</th>
+                  <th className="text-left px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Lead Source</th>
+                  <th className="text-left px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Destination</th>
+                  <th className="text-left px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Travel Date</th>
+                  <th className="text-center px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Guests</th>
+                  <th className="text-center px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Status & Actions</th>
+                  <th className="text-right px-5 py-4 font-bold text-stone-600 uppercase tracking-wider">Submitted</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -815,10 +843,10 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                       className="hover:bg-stone-50/80 transition-colors cursor-pointer"
                       onClick={() => onSelectEnquiry && onSelectEnquiry(enq.id)}
                     >
-                      <td className="px-3 py-3 font-mono text-[11px] text-stone-500 font-semibold whitespace-nowrap">
-                        {enq.id}
+                      <td className="px-5 py-4 font-mono text-xs text-stone-700 font-semibold whitespace-nowrap" title={enq.id}>
+                        {enq.shortRef || enq.id}
                       </td>
-                      <td className="px-3 py-3 max-w-[190px]">
+                      <td className="px-5 py-4 max-w-[240px]">
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-semibold text-stone-800 truncate">{enq.name}</span>
@@ -839,7 +867,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-stone-700 max-w-[130px]">
+                      <td className="px-5 py-4 text-stone-700 max-w-[160px]">
                         <div className="flex flex-col">
                           <span className="font-semibold text-xs text-stone-800 truncate">
                             {enq.leadSource || (enq.isItineraryDownload ? 'Itinerary Download' : 'Direct/Other')}
@@ -851,11 +879,11 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-stone-700 font-medium max-w-[170px]">
+                      <td className="px-5 py-4 text-stone-700 font-medium max-w-[200px]">
                         <span className="block truncate" title={enq.destination}>{enq.destination}</span>
                       </td>
-                      <td className="px-3 py-3 text-stone-600 whitespace-nowrap">{formatDate(enq.travelDate)}</td>
-                      <td className="px-3 py-3 text-center text-stone-600 whitespace-nowrap">
+                      <td className="px-5 py-4 text-stone-600 whitespace-nowrap">{formatDate(enq.travelDate)}</td>
+                      <td className="px-5 py-4 text-center text-stone-600 whitespace-nowrap">
                         {(() => {
                           const eAdults = enq.adults ?? enq.preferences?.adults
                           const eChildren = enq.children ?? enq.preferences?.children
@@ -879,8 +907,8 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                           )
                         })()}
                       </td>
-                      <td className="px-3 py-3 text-center">
-                        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-5 py-4 text-center">
+                        <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <select
                             value={enq.status || 'logged'}
                             disabled={isUpdating}
@@ -919,6 +947,23 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                             </button>
                           )}
 
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setDeleteTarget(enq)
+                              }}
+                              title={`Delete enquiry ${enq.shortRef || enq.id}`}
+                              aria-label={`Delete enquiry ${enq.shortRef || enq.id}`}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200/80 transition-all cursor-pointer flex items-center justify-center shrink-0"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          )}
+
                           {enq.status !== 'converted' ? (
                             <button
                               type="button"
@@ -940,7 +985,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-right text-stone-500 text-[11px] whitespace-nowrap">
+                      <td className="px-5 py-4 text-right text-stone-500 text-xs whitespace-nowrap">
                         {formatDate(enq.submittedAt)}
                       </td>
                     </tr>
@@ -950,6 +995,36 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
             </table>
           </div>
         </div>
+      )}
+
+      {/* Delete Enquiry Confirmation Modal (Admin only) */}
+      {deleteTarget && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm">
+          <div className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+            <h3 className="text-base font-bold text-stone-900">Delete Enquiry</h3>
+            <p className="text-sm text-stone-600">
+              Permanently delete enquiry <span className="font-mono font-semibold text-stone-900">{deleteTarget.shortRef || deleteTarget.id}</span> from <span className="font-semibold text-stone-900">{deleteTarget.name}</span>? This cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 border border-stone-200 text-stone-700 rounded-xl text-xs font-semibold hover:bg-stone-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={handleDeleteEnquiry}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {deletingId ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Styled Email Preview Modal */}

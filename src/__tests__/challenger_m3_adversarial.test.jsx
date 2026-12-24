@@ -329,8 +329,9 @@ describe('Empirical Adversarial Verification Suite — Milestone 3 (Admin Dashbo
       const clientSelect = screen.getAllByRole('combobox').find(el => el.querySelector('option[value="Rohan Mehra"]'));
       fireEvent.change(clientSelect, { target: { value: 'Rohan Mehra' } });
 
-      const pkgSelect = screen.getAllByRole('combobox').find(el => el.querySelector('option[value="Andaman Bliss"]'));
-      fireEvent.change(pkgSelect, { target: { value: 'Andaman Bliss' } });
+      const pkgInput = screen.getByPlaceholderText(/Search packages by name/i);
+      fireEvent.focus(pkgInput);
+      fireEvent.mouseDown(screen.getByText('Andaman Bliss'));
 
       const amountInput = screen.getByPlaceholderText('4500');
       fireEvent.change(amountInput, { target: { value: '40000' } });
@@ -381,8 +382,9 @@ describe('Empirical Adversarial Verification Suite — Milestone 3 (Admin Dashbo
       const clientSelect = screen.getAllByRole('combobox').find(el => el.querySelector('option[value="Alok"]'));
       fireEvent.change(clientSelect, { target: { value: 'Alok' } });
 
-      const pkgSelect = screen.getAllByRole('combobox').find(el => el.querySelector('option[value="Manali Snow Trek"]'));
-      fireEvent.change(pkgSelect, { target: { value: 'Manali Snow Trek' } });
+      const pkgInput = screen.getByPlaceholderText(/Search packages by name/i);
+      fireEvent.focus(pkgInput);
+      fireEvent.mouseDown(screen.getByText('Manali Snow Trek'));
 
       const amountInput = screen.getByPlaceholderText('4500');
       fireEvent.change(amountInput, { target: { value: '30000' } });

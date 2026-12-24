@@ -2265,6 +2265,7 @@ function App() {
               clients={clients}
               setClients={setClients}
               packages={packages}
+              user={user}
               onSelectEnquiry={(id) => {
                 setSelectedEnquiryIdForModal(id)
                 window.history.pushState({ tab: 'enquiries', enquiryId: id }, '', `/enquiries/${id}`)
@@ -2394,6 +2395,7 @@ function App() {
         addNotification={addNotification}
         setBookingDraft={setBookingDraft}
         setActiveTab={setActiveTab}
+        canDelete={roleHas(user?.role, 'delete:bookings')}
         packages={packages}
       />
 

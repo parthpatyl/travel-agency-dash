@@ -78,10 +78,72 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [editDraft, setEditDraft] = useState(null)
   const [messageOpen, setMessageOpen] = useState(false)
+  const [showAddLead, setShowAddLead] = useState(false)
+  const [addingLead, setAddingLead] = useState(false)
+  const [newLead, setNewLead] = useState({ name: '', companyName: '', workEmail: '', mobile: '', groupSize: '', destination: '', message: '' })
 
   const deleteRef = useRef(null)
-
   const canWrite = roleHas(user?.role, 'write:bookings')
+
+  const handleCreateLead = async (e) => {
+    e.preventDefault()
+    if (addingLead) return
+    const nameCheck = validateName(newLead.name)
+    if (!nameCheck.isValid) {
+      if (addNotification) addNotification(nameCheck.error, 'error')
+      return
+    }
+    const emailCheck = validateEmail(newLead.workEmail)
+    if (!emailCheck.isValid) {
+      if (addNotification) addNotification(emailCheck.error, 'error')
+      return
+    }
+    const phoneCheck = validatePhone(newLead.mobile)
+    if (!phoneCheck.isValid) {
+      if (addNotification) addNotification(phoneCheck.error, 'error')
+      return
+    }
+    if (!newLead.companyName.trim()) {
+      if (addNotification) addNotification('Company name is required', 'error')
+      return
+    }
+
+    const composedLines = []
+    if (newLead.destination.trim()) composedLines.push(`Selected Destination/Package: ${newLead.destination.trim()}`)
+    if (newLead.groupSize) composedLines.push(`Estimated Group Size: ${newLead.groupSize}`)
+    if (newLead.message.trim()) composedLines.push(newLead.message.trim())
+
+    setAddingLead(true)
+    try {
+      const res = await fetch(`${API_URL}/api/corporate-leads`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: newLead.name.trim(),
+          companyName: newLead.companyName.trim(),
+          workEmail: newLead.workEmail.trim(),
+          mobile: newLead.mobile.trim(),
+          message: composedLines.join('\n'),
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok) {
+        if (addNotification) addNotification('Corporate lead added!', 'success')
+        setShowAddLead(false)
+        setNewLead({ name: '', companyName: '', workEmail: '', mobile: '', groupSize: '', destination: '', message: '' })
+        fetchLeads()
+      } else if (addNotification) {
+        addNotification(json.error || 'Failed to add corporate lead', 'error')
+      }
+    } catch {
+      if (addNotification) addNotification('Network error adding corporate lead', 'error')
+    } finally {
+      setAddingLead(false)
+    }
+  }
 
   const fetchLeads = async () => {
     try {
@@ -313,6 +375,15 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
           <h2 className="text-xl font-bold text-stone-900 tracking-tight">Corporate Bookings</h2>
           <p className="text-xs text-stone-400">MICE retreat inquiries and corporate travel leads.</p>
         </div>
+        {canWrite && (
+          <button
+            type="button"
+            onClick={() => setShowAddLead(true)}
+            className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+          >
+            + Add Corporate Lead
+          </button>
+        )}
       </div>
 
       {/* Pipeline summary bar */}
@@ -650,6 +721,88 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
       )}
 
       {/* Delete confirmation modal */}
+      {showAddLead && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md">
+          <div className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-stone-900">Add Corporate Lead</h3>
+                <p className="text-xs text-stone-500">Log a MICE or corporate travel inquiry manually.</p>
+              </div>
+              <button type="button" onClick={() => setShowAddLead(false)} className="text-stone-400 hover:text-stone-600 text-lg font-bold cursor-pointer">×</button>
+            </div>
+            <form onSubmit={handleCreateLead} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Contact Name *"
+                  value={newLead.name}
+                  onChange={e => setNewLead(p => ({ ...p, name: e.target.value }))}
+                  className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Company Name *"
+                  value={newLead.companyName}
+                  onChange={e => setNewLead(p => ({ ...p, companyName: e.target.value }))}
+                  className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="email"
+                  required
+                  placeholder="Work Email *"
+                  value={newLead.workEmail}
+                  onChange={e => setNewLead(p => ({ ...p, workEmail: e.target.value }))}
+                  className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Mobile (e.g. +91 9876543210) *"
+                  value={newLead.mobile}
+                  onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))}
+                  className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Destination / Package"
+                  value={newLead.destination}
+                  onChange={e => setNewLead(p => ({ ...p, destination: e.target.value }))}
+                  className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                />
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Estimated Group Size"
+                  value={newLead.groupSize}
+                  onChange={e => setNewLead(p => ({ ...p, groupSize: e.target.value }))}
+                  className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                />
+              </div>
+              <textarea
+                rows={3}
+                placeholder="Requirements / Notes (optional)"
+                value={newLead.message}
+                onChange={e => setNewLead(p => ({ ...p, message: e.target.value }))}
+                className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none resize-y"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowAddLead(false)} className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
+                <button type="submit" disabled={addingLead} className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50">
+                  {addingLead ? 'Saving...' : 'Save Lead'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {deleteTarget && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">

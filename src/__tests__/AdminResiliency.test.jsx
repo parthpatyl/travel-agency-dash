@@ -164,8 +164,9 @@ describe('Admin Dashboard Resiliency and Integrity Tests', () => {
       const clientEmailInput = screen.getByPlaceholderText('Email Address *');
       fireEvent.change(clientEmailInput, { target: { value: 'suresh@example.com' } });
 
-      const packageSelect = screen.getAllByRole('combobox').find(el => el.querySelector('option[value="Jaipur Heritage"]'));
-      fireEvent.change(packageSelect, { target: { value: 'Jaipur Heritage' } });
+      const packageInput = screen.getByPlaceholderText(/Search packages by name/i);
+      fireEvent.focus(packageInput);
+      fireEvent.mouseDown(screen.getByText('Jaipur Heritage'));
 
       const amountInput = screen.getByPlaceholderText('4500');
       fireEvent.change(amountInput, { target: { value: '20000' } });

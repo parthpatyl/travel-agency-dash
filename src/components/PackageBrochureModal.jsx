@@ -375,6 +375,18 @@ export default function PackageBrochureModal({ pkg, isOpen, onClose, settings = 
               </div>
             )}
 
+            {/* Special Notes / Important Information */}
+            {(pkg.specialNotes || pkg.special_notes) && (
+              <div className="space-y-2 print-break-inside-avoid">
+                <h3 className="font-display text-base font-bold text-stone-900 border-b border-stone-200 pb-1">
+                  Special Notes / Important Information
+                </h3>
+                <div className="text-xs text-stone-700 leading-relaxed font-light bg-amber-50/70 p-3 rounded-xl border border-amber-200/80">
+                  <SmartMarkdown content={pkg.specialNotes || pkg.special_notes} />
+                </div>
+              </div>
+            )}
+
             {/* Terms & Conditions */}
             {(pkg.termsAndConditions || pkg.terms_and_conditions) && (
               <div className="space-y-2 print-break-inside-avoid">

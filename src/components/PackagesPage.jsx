@@ -136,7 +136,18 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgCurrency, setPkgCurrency] = useState('INR')
   const [pkgPrice, setPkgPrice] = useState('3000')
   const [pkgCostPrice, setPkgCostPrice] = useState('')
+  const INDIAN_STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+    'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu & Kashmir',
+    'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh',
+    'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland',
+    'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+    'Andaman & Nicobar Islands', 'Chandigarh', 'Delhi', 'Lakshadweep', 'Puducherry',
+  ]
   const [pkgRegion, setPkgRegion] = useState('Asia')
+  const [pkgState, setPkgState] = useState('')
+  const isAddingPkgRef = useRef(false)
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
   const [pkgCategory, setPkgCategory] = useState('standard')
   const [pkgSlots, setPkgSlots] = useState('15')
@@ -182,6 +193,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgPrice, setEditPkgPrice] = useState('3000')
   const [editPkgCostPrice, setEditPkgCostPrice] = useState('')
   const [editPkgRegion, setEditPkgRegion] = useState('Asia')
+  const [editPkgState, setEditPkgState] = useState('')
   const [editPkgWeatherCity, setEditPkgWeatherCity] = useState('')
   const [editPkgCategory, setEditPkgCategory] = useState('standard')
   const [editPkgSlots, setEditPkgSlots] = useState('15')
@@ -458,6 +470,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setEditPkgPrice(pkg.basePrice != null ? pkg.basePrice.toString() : '0')
     setEditPkgCostPrice(pkg.costPrice != null ? pkg.costPrice.toString() : '')
     setEditPkgRegion(pkg.region || 'Asia')
+    setEditPkgState(pkg.state || '')
     setEditPkgSlots(pkg.slots?.total != null ? pkg.slots.total.toString() : '10')
     setEditPkgCardImage(pkg.cardImage || '')
     setEditPkgHeroImage(pkg.heroImage || '')
@@ -545,6 +558,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       basePrice: parseFloat((editPkgPrice || '').replace(/,/g, '')) || 0,
       costPrice: editPkgCostPrice ? parseFloat((editPkgCostPrice || '').replace(/,/g, '')) : (selectedPackage.costPrice != null ? selectedPackage.costPrice : null),
       region: editPkgRegion,
+      state: editPkgRegion === 'India' ? editPkgState : '',
       category: editPkgCategory,
       slots: editPkgIsBespoke ? { booked: 0, total: 999 } : { ...(selectedPackage.slots || { booked: 0 }), total: parseInt(editPkgSlots) >= 0 ? parseInt(editPkgSlots) : 10 },
       inclusionsSelection: editPkgInclusions,
@@ -634,6 +648,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     }
     e.preventDefault()
     if (addFormTab !== 'terms') return
+    if (isAddingPkgRef.current) return
     if (!pkgName || !pkgDays || !pkgPrice || !pkgDescription || (!bespokeMode && !pkgSlots)) {
       if (addNotification) {
         const missing = []
@@ -685,6 +700,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       basePrice: parseFloat((pkgPrice || '').replace(/,/g, '')) || 0,
       costPrice: pkgCostPrice ? parseFloat((pkgCostPrice || '').replace(/,/g, '')) : null,
       region: pkgRegion,
+      state: pkgRegion === 'India' ? pkgState : '',
       category: pkgCategory,
       slots: bespokeMode ? { booked: 0, total: 999 } : { booked: 0, total: parseInt(pkgSlots) || 10 },
       trend: 'New',
@@ -2009,7 +2025,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Destination Region</label>
                         <select
                           value={pkgRegion}
-                          onChange={(e) => setPkgRegion(e.target.value)}
+                          onChange={(e) => {
+                            setPkgRegion(e.target.value)
+                            if (e.target.value !== 'India') setPkgState('')
+                          }}
                           className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                         >
                           {customRegions.map(reg => (
@@ -2017,6 +2036,21 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           ))}
                         </select>
                       </div>
+                      {pkgRegion === 'India' && (
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">State / UT</label>
+                          <select
+                            value={pkgState}
+                            onChange={(e) => setPkgState(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                          >
+                            <option value="">Select state...</option>
+                            {INDIAN_STATES.map((st) => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Category</label>
                         <select
@@ -2936,7 +2970,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Destination Region</label>
                           <select
                             value={editPkgRegion}
-                            onChange={(e) => setEditPkgRegion(e.target.value)}
+                            onChange={(e) => {
+                              setEditPkgRegion(e.target.value)
+                              if (e.target.value !== 'India') setEditPkgState('')
+                            }}
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           >
                             {customRegions.map(reg => (
@@ -2944,6 +2981,21 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             ))}
                           </select>
                         </div>
+                        {editPkgRegion === 'India' && (
+                          <div>
+                            <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">State / UT</label>
+                            <select
+                              value={editPkgState}
+                              onChange={(e) => setEditPkgState(e.target.value)}
+                              className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                            >
+                              <option value="">Select state...</option>
+                              {INDIAN_STATES.map((st) => (
+                                <option key={st} value={st}>{st}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Category</label>
                           <select

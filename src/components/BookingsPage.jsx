@@ -147,6 +147,8 @@ export default function BookingsPage({
   // Form States
   const [newClient, setNewClient] = useState('')
   const [newPackage, setNewPackage] = useState('')
+  const [pkgSearch, setPkgSearch] = useState('')
+  const [showPkgDropdown, setShowPkgDropdown] = useState(false)
   const [newAmount, setNewAmount] = useState('')
   const [newDiscount, setNewDiscount] = useState('')
   const [newDate, setNewDate] = useState('')
@@ -1825,26 +1827,58 @@ export default function BookingsPage({
                   )}
                 </div>
 
-                <div>
+                <div className="relative">
                   <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Selected Package</label>
-                  <select
-                    required
-                    value={newPackage}
+                  <input
+                    type="text"
+                    required={!newPackage}
+                    placeholder="Search packages by name, region, or duration..."
+                    value={showPkgDropdown ? pkgSearch : (newPackage || pkgSearch)}
+                    onFocus={() => {
+                      setPkgSearch('')
+                      setShowPkgDropdown(true)
+                    }}
+                    onBlur={() => setTimeout(() => setShowPkgDropdown(false), 180)}
                     onChange={(e) => {
-                      setNewPackage(e.target.value)
-                      const pkg = packages.find(p => p.name === e.target.value)
-                      if (pkg) {
-                        const total = (Math.max(1, parseInt(newAdults, 10) || 1)) + (Math.max(0, parseInt(newChildren, 10) || 0))
-                        setNewAmount(pkg.basePrice ? String(pkg.basePrice * total) : '')
-                      }
+                      setPkgSearch(e.target.value)
+                      setShowPkgDropdown(true)
+                      if (!e.target.value) setNewPackage('')
                     }}
                     className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none transition-all"
-                  >
-                    <option value="">Select a package...</option>
-                    {packages.map(p => (
-                      <option key={p.id} value={p.name}>{p.name} ({p.duration} - {formatCurrency(p.basePrice, p.currency || 'INR')})</option>
-                    ))}
-                  </select>
+                  />
+                  {showPkgDropdown && (
+                    <div className="absolute z-50 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-stone-200 rounded-xl shadow-lg divide-y divide-stone-100">
+                      {packages
+                        .filter((p) => {
+                          const q = pkgSearch.toLowerCase().trim()
+                          if (!q) return true
+                          return `${p.name || ''} ${p.region || ''} ${p.state || ''} ${p.duration || ''}`.toLowerCase().includes(q)
+                        })
+                        .map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault()
+                              setNewPackage(p.name)
+                              setPkgSearch('')
+                              setShowPkgDropdown(false)
+                              const total = (Math.max(1, parseInt(newAdults, 10) || 1)) + (Math.max(0, parseInt(newChildren, 10) || 0))
+                              setNewAmount(p.basePrice ? String(p.basePrice * total) : '')
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs hover:bg-amber-50 transition-colors cursor-pointer ${newPackage === p.name ? 'bg-amber-50/70 font-semibold text-amber-800' : 'text-stone-800'}`}
+                          >
+                            <span className="block truncate">{p.name}</span>
+                            <span className="text-[10px] text-stone-500">
+                              {p.region}{p.state ? ` · ${p.state}` : ''} · {p.duration} · {Number(p.basePrice) > 0 ? formatCurrency(p.basePrice, p.currency || 'INR') : 'Price on Request'}
+                            </span>
+                          </button>
+                        ))}
+                      {packages.filter((p) => `${p.name || ''} ${p.region || ''} ${p.state || ''} ${p.duration || ''}`.toLowerCase().includes(pkgSearch.toLowerCase().trim())).length === 0 && (
+                        <div className="px-3 py-3 text-xs text-stone-400 text-center">No packages match "{pkgSearch}"</div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {(() => {
