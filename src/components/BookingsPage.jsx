@@ -6,6 +6,62 @@ import { validateEmail, validatePhone, validateName, validatePrice, validateGues
 import { formatCurrency } from '../utils/currency'
 import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeLabel } from '../utils/travellers'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
+
+const MONTHS_MAP = {
+  jan: '01',
+  feb: '02',
+  mar: '03',
+  apr: '04',
+  may: '05',
+  jun: '06',
+  jul: '07',
+  aug: '08',
+  sep: '09',
+  oct: '10',
+  nov: '11',
+  dec: '12',
+}
+
+export function parseDateToInputFormat(dateStr) {
+  if (!dateStr) return ''
+  const raw = String(dateStr).trim()
+  if (!raw) return ''
+
+  // Direct ISO YYYY-MM-DD (or ISO timestamp prefix) — avoid UTC/timezone shift
+  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/)
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+  }
+
+  // Parse "10 Jan 2027" / "10-Jan-2027" / "10 January 2027" before Date.parse so UTC never shifts -1 day
+  const dmyTextMatch = raw.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,})[\s-]+(\d{4})$/)
+  if (dmyTextMatch) {
+    const day = dmyTextMatch[1].padStart(2, '0')
+    const month = MONTHS_MAP[dmyTextMatch[2].slice(0, 3).toLowerCase()]
+    const year = dmyTextMatch[3]
+    if (month && Number(day) >= 1 && Number(day) <= 31) {
+      return `${year}-${month}-${day}`
+    }
+  }
+
+  // Parse "DD/MM/YYYY"
+  const slashMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (slashMatch) {
+    const day = slashMatch[1].padStart(2, '0')
+    const month = slashMatch[2].padStart(2, '0')
+    const year = slashMatch[3]
+    return `${year}-${month}-${day}`
+  }
+
+  const parsed = Date.parse(raw)
+  if (isNaN(parsed)) return ''
+  const dateObj = new Date(parsed)
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const d = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const formatUSD = (price) => price != null ? `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
@@ -58,6 +114,8 @@ export default function BookingsPage({
   // Edit & Delete States
   const [editBookingObj, setEditBookingObj] = useState(null)
   const [showEditModal, setShowEditModal] = useState(false)
+  const addBookingModalRef = useModalFocusTrap(showAddForm)
+  const editBookingModalRef = useModalFocusTrap(showEditModal)
   const [bookingToDelete, setBookingToDelete] = useState(null)
   const [pendingApprovalBookings, setPendingApprovalBookings] = useState(new Set())
   const [showContactAccordion, setShowContactAccordion] = useState(true)
@@ -206,26 +264,6 @@ export default function BookingsPage({
       year: 'numeric',
       timeZone: 'UTC'
     })
-  }
-
-  const parseDateToInputFormat = (dateStr) => {
-    if (!dateStr) return ''
-    const parsed = Date.parse(dateStr)
-    if (isNaN(parsed)) {
-      const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' }
-      const parts = dateStr.split(/\s+/)
-      if (parts.length === 3) {
-        const day = parts[0].padStart(2, '0')
-        const month = months[parts[1].toLowerCase()]
-        const year = parts[2]
-        if (month && day && year) {
-          return `${year}-${month}-${day}`
-        }
-      }
-      return ''
-    }
-    const dateObj = new Date(parsed)
-    return dateObj.toISOString().split('T')[0]
   }
 
   const formatDateDisplay = (dateStr) => {
@@ -940,7 +978,7 @@ export default function BookingsPage({
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-stone-900 tracking-tight">Reservations Portal</h2>
-          <p className="text-xs text-stone-400">Manage, review, and create agency bookings.</p>
+          <p className="text-xs text-stone-500">Manage, review, and create agency bookings.</p>
         </div>
         {canWriteBooking && (
           <button
@@ -958,35 +996,37 @@ export default function BookingsPage({
       {/* Filter and Content Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         {/* Bookings List Panel (2/3 width) */}
-        <div className="xl:col-span-2 space-y-4">
-          <div className="bg-white border border-stone-200/80 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="xl:col-span-2 min-w-0 space-y-4">
+          <div className="bg-white border border-stone-200/80 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
             {/* Search */}
-            <div className="relative w-full md:w-72">
+            <div className="relative w-full md:w-64 lg:w-72 min-w-0">
               <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg className="h-4 w-4 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-4 w-4 text-stone-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </span>
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Search bookings"
                 placeholder="Search Client, PNR, or Package... (⌘K / Esc to close)"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg py-2 pl-9 pr-3 text-xs sm:text-sm text-stone-800 placeholder-stone-400 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all"
+                className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg py-2 pl-9 pr-3 text-xs sm:text-sm text-stone-800 placeholder-stone-500 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all"
               />
             </div>
             
             {/* Status tabs */}
-            <div className="flex bg-stone-100 p-1 rounded-lg self-stretch md:self-auto overflow-x-auto">
+            <div className="flex flex-wrap gap-1 bg-stone-100 p-1 rounded-lg self-stretch md:self-auto">
               {['All', 'Paid', 'Pending', 'Confirmed', 'Cancelled'].map((status) => (
                 <button
                   key={status}
+                  type="button"
                   onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                     statusFilter === status
-                      ? 'bg-white text-stone-800 shadow-sm'
-                      : 'text-stone-400 hover:text-stone-700'
+                      ? 'bg-white text-stone-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
                   {status}
@@ -999,14 +1039,14 @@ export default function BookingsPage({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-stone-50/50 border-b border-stone-200/50 text-[10px] font-bold text-stone-500 uppercase tracking-wider">
-                    <th className="py-3 px-6">ID</th>
-                    <th className="py-3 px-6">Client</th>
-                    <th className="py-3 px-6">Package</th>
-                    <th className="py-3 px-6">Amount</th>
-                    <th className="py-3 px-6">Departure</th>
-                    <th className="py-3 px-6">Status</th>
-                    <th className="py-3 px-6 text-right">Actions</th>
+                  <tr className="bg-stone-50/50 border-b border-stone-200/50 text-[10px] font-bold text-stone-600 uppercase tracking-wider">
+                    <th className="py-2.5 px-3">ID</th>
+                    <th className="py-2.5 px-3">Client</th>
+                    <th className="py-2.5 px-3">Package</th>
+                    <th className="py-2.5 px-3">Amount</th>
+                    <th className="py-2.5 px-3">Departure</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
@@ -1019,13 +1059,13 @@ export default function BookingsPage({
                           selectedBooking?.id === b.id ? 'bg-amber-500/5 hover:bg-amber-500/5' : ''
                         }`}
                       >
-                        <td className="py-3.5 px-6 font-mono text-[11px] text-stone-500">
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-stone-500 whitespace-nowrap">
                           {b.id}
-                          {b.guests > 1 && <span className="ml-1.5 text-[9px] text-stone-400">· {b.guests} guests</span>}
+                          {b.guests > 1 && <span className="ml-1.5 text-[9px] text-stone-500">· {b.guests} guests</span>}
                         </td>
-                        <td className="py-3.5 px-6 font-semibold text-stone-900">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span>{b.client}</span>
+                        <td className="py-2.5 px-3 font-semibold text-stone-900 max-w-[160px]">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="truncate" title={b.client}>{b.client}</span>
                             {(b.leadSource === 'Itinerary Download' || b.isItineraryDownload || b.source === 'itinerary_download') && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 border border-purple-200">
                                 Itinerary Download
@@ -1033,8 +1073,10 @@ export default function BookingsPage({
                             )}
                           </div>
                         </td>
-                        <td className="py-3.5 px-6 text-stone-600">{b.package}</td>
-                        <td className="py-3.5 px-6 font-bold text-stone-800">
+                        <td className="py-2.5 px-3 text-stone-600 max-w-[150px]">
+                          <span className="block truncate" title={b.package}>{b.package}</span>
+                        </td>
+                        <td className="py-2.5 px-3 font-bold text-stone-800 whitespace-nowrap">
                           {(() => {
                             const bCurrency = getBookingCurrency(b)
                             return (
@@ -1047,11 +1089,12 @@ export default function BookingsPage({
                             )
                           })()}
                         </td>
-                        <td className="py-3.5 px-6 text-stone-500">{b.date}</td>
-                        <td className="py-3.5 px-6">
+                        <td className="py-2.5 px-3 text-stone-600 whitespace-nowrap">{b.date}</td>
+                        <td className="py-2.5 px-3">
                           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                             {canWriteBooking ? (
                               <select
+                                aria-label={`Booking status for ${b.id}`}
                                 value={b.status || 'Pending'}
                                 onChange={(e) => handleQuickStatusChange(b, e.target.value)}
                                 className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer outline-none transition-all ${
@@ -1076,9 +1119,10 @@ export default function BookingsPage({
                             )}
                           </div>
                         </td>
-                        <td className="py-3.5 px-6 text-right">
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           <button 
-                            className="text-amber-700 hover:text-amber-600 font-bold transition-all"
+                            type="button"
+                            className="text-amber-700 hover:text-amber-600 font-bold transition-all cursor-pointer"
                             onClick={(e) => {
                               e.stopPropagation()
                               setSelectedBooking(b)
@@ -1091,7 +1135,7 @@ export default function BookingsPage({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="7" className="py-12 text-center text-stone-400 text-xs">
+                      <td colSpan="7" className="py-12 text-center text-stone-500 text-xs">
                         No bookings match the search criteria.
                       </td>
                     </tr>
@@ -1103,7 +1147,7 @@ export default function BookingsPage({
         </div>
 
         {/* Selected Booking Drawer / Details Panel (1/3 width) */}
-        <div className="xl:col-span-1">
+        <div className="xl:col-span-1 min-w-0">
           {selectedBooking ? (
             <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-sm space-y-6 animate-in fade-in duration-200 sticky top-24">
               <div className="flex justify-between items-start">
@@ -1183,46 +1227,46 @@ export default function BookingsPage({
                         </div>
 
                         {phone ? (
-                          <div className="flex items-center justify-between gap-2 p-2 bg-stone-50 rounded-lg border border-stone-100">
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-stone-50 rounded-lg border border-stone-100">
                             <div className="min-w-0 flex-1">
-                              <span className="text-[9px] font-bold text-stone-400 uppercase tracking-wider block">Phone</span>
-                              <span className="text-xs font-semibold text-stone-800 tabular-nums">{phone}</span>
+                              <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block">Phone</span>
+                              <span className="text-xs font-semibold text-stone-800 tabular-nums block truncate" title={phone}>{phone}</span>
                             </div>
-                            <div className="flex items-center gap-3 shrink-0">
+                            <div className="flex items-center gap-2 shrink-0 flex-wrap">
                               <a
                                 href={`https://wa.me/${waNumber}?text=${encodeURIComponent(`Hi ${selectedBooking.client}, following up on your Kraft Your Trip booking (${selectedBooking.id}) for ${selectedBooking.package}.`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer py-0.5"
+                                className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer py-1 px-1.5 rounded-md hover:bg-emerald-50"
                                 title="Chat on WhatsApp"
                               >
-                                <span>💬</span> WhatsApp
+                                <span aria-hidden="true">💬</span> WhatsApp
                               </a>
-                              <span className="text-stone-300 text-xs">|</span>
+                              <span className="text-stone-300 text-xs" aria-hidden="true">|</span>
                               <a
                                 href={`tel:${cleanPhone}`}
-                                className="text-[11px] font-semibold text-stone-600 hover:text-stone-900 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer py-0.5"
+                                className="text-[11px] font-semibold text-stone-600 hover:text-stone-900 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer py-1 px-1.5 rounded-md hover:bg-stone-100"
                                 title="Call client"
                               >
-                                <span>📞</span> Call
+                                <span aria-hidden="true">📞</span> Call
                               </a>
                             </div>
                           </div>
                         ) : (
-                          <div className="text-[11px] text-stone-400 italic p-2 bg-stone-50 rounded-lg">
+                          <div className="text-[11px] text-stone-500 italic p-2 bg-stone-50 rounded-lg">
                             No phone number recorded
                           </div>
                         )}
 
                         {email ? (
-                          <div className="flex items-center justify-between gap-2 p-2 bg-stone-50 rounded-lg border border-stone-100">
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-stone-50 rounded-lg border border-stone-100">
                             <div className="min-w-0 flex-1">
-                              <span className="text-[9px] font-bold text-stone-400 uppercase tracking-wider block">Email</span>
-                              <span className="text-xs font-semibold text-stone-800 truncate block">{email}</span>
+                              <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block">Email</span>
+                              <span className="text-xs font-semibold text-stone-800 truncate block" title={email}>{email}</span>
                             </div>
                             <a
                               href={`mailto:${email}?subject=${encodeURIComponent(`Kraft Your Trip — Booking Update: ${selectedBooking.package} (${selectedBooking.id})`)}`}
-                              className="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer py-0.5"
+                              className="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer py-1 px-1.5 rounded-md hover:bg-amber-50"
                               title="Send Email"
                             >
                               <span>✉️</span> Email
@@ -1677,7 +1721,14 @@ export default function BookingsPage({
 
       {/* Add Booking Modal */}
       {showAddForm && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-booking-modal-title">
+        <div
+          ref={addBookingModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-booking-modal-title"
+        >
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
             <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
@@ -1801,8 +1852,9 @@ export default function BookingsPage({
                     <>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount ({newCurrency})</label>
+                          <label htmlFor="new-booking-amount" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Amount ({newCurrency})</label>
                           <input
+                            id="new-booking-amount"
                             type="number"
                             required
                             placeholder="4500"
@@ -1812,8 +1864,9 @@ export default function BookingsPage({
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Discount ({newCurrency})</label>
+                          <label htmlFor="new-booking-discount" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Discount ({newCurrency})</label>
                           <input
+                            id="new-booking-discount"
                             type="number"
                             min="0"
                             placeholder="0"
@@ -1823,8 +1876,9 @@ export default function BookingsPage({
                           />
                         </div>
                         <div className="sm:col-span-2">
-                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Travel Date</label>
+                          <label htmlFor="new-booking-date" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Travel Date</label>
                           <input
+                            id="new-booking-date"
                             type="date"
                             required
                             value={newDate}
@@ -1944,13 +1998,22 @@ export default function BookingsPage({
 
       {/* Edit Booking Overlay Modal */}
       {showEditModal && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
+        <div
+          ref={editBookingModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-booking-modal-title"
+        >
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
-              <h3 className="text-base font-bold text-stone-900">Edit Client Reservation</h3>
+              <h3 id="edit-booking-modal-title" className="text-base font-bold text-stone-900">Edit Client Reservation</h3>
               <button 
+                type="button"
+                aria-label="Close modal"
                 onClick={() => setShowEditModal(false)}
-                className="p-1 rounded-lg hover:bg-stone-100 text-stone-400 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer"
               >
                 <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -1962,8 +2025,9 @@ export default function BookingsPage({
               {!canWriteBooking && <ReadOnlyBanner message="View-only mode — you can view but not edit bookings" />}
               <fieldset disabled={!canWriteBooking} className="space-y-5 min-w-0 w-full">
               <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Client Full Name</label>
+                <label htmlFor="edit-booking-client" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Client Full Name</label>
                 <select
+                  id="edit-booking-client"
                   required
                   value={editClient}
                   onChange={(e) => setEditClient(e.target.value)}
@@ -1977,8 +2041,9 @@ export default function BookingsPage({
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Travel Package</label>
+                <label htmlFor="edit-booking-package" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Travel Package</label>
                 <select
+                  id="edit-booking-package"
                   required
                   value={editPackage}
                   onChange={(e) => {
@@ -2007,8 +2072,9 @@ export default function BookingsPage({
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Amount ({editCurrency})</label>
+                        <label htmlFor="edit-booking-amount" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Amount ({editCurrency})</label>
                         <input
+                          id="edit-booking-amount"
                           type="number"
                           required
                           placeholder="4500"
@@ -2018,8 +2084,9 @@ export default function BookingsPage({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Discount ({editCurrency})</label>
+                        <label htmlFor="edit-booking-discount" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Discount ({editCurrency})</label>
                         <input
+                          id="edit-booking-discount"
                           type="number"
                           min="0"
                           placeholder="0"
@@ -2029,8 +2096,9 @@ export default function BookingsPage({
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Departure Date</label>
+                        <label htmlFor="edit-booking-date" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">Departure Date</label>
                         <input
+                          id="edit-booking-date"
                           type="text"
                           placeholder="DD/MM/YYYY"
                           required

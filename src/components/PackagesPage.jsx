@@ -10,6 +10,7 @@ import { formatTravelMarkdown, flattenBulletedItems } from '../utils/markdownHel
 import { validatePrice, validateInteger } from '../utils/validation'
 import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import CurrencySegmentedControl from './CurrencySegmentedControl'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
 import OptimizedImage from './OptimizedImage'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
@@ -172,6 +173,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
   // Edit Package Form States
   const [showEditPackageForm, setShowEditPackageForm] = useState(false)
+  const addPkgModalRef = useModalFocusTrap(showAddPackageForm)
+  const editPkgModalRef = useModalFocusTrap(showEditPackageForm)
   const [editPkgName, setEditPkgName] = useState('')
   const [editPkgDays, setEditPkgDays] = useState('5')
   const [editPkgNights, setEditPkgNights] = useState('4')
@@ -1771,13 +1774,22 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
       {/* Add Package Modal */}
       {showAddPackageForm && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
+        <div
+          ref={addPkgModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-pkg-modal-title"
+        >
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col h-[90vh] max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
-              <h3 className="text-base font-bold text-stone-900">{bespokeMode ? 'Add Bespoke Package' : 'Add Vacation Package'}</h3>
+              <h3 id="add-pkg-modal-title" className="text-base font-bold text-stone-900">{bespokeMode ? 'Add Bespoke Package' : 'Add Vacation Package'}</h3>
               <button
+                type="button"
+                aria-label="Close modal"
                 onClick={() => { setShowAddPackageForm(false); setBespokeMode(false); setAddFormTab('basic'); }}
-                className="p-1 rounded-lg hover:bg-stone-100 text-stone-400 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer"
               >
                 <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -1872,8 +1884,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Package Name <span className="text-rose-500">*</span></label>
+                      <label htmlFor="add-pkg-name" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Package Name <span className="text-rose-500">*</span></label>
                       <input
+                        id="add-pkg-name"
                         type="text"
                         required
                         placeholder="e.g. Tuscan Gastronomy Experience"
@@ -1885,8 +1898,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Days <span className="text-rose-500">*</span></label>
+                        <label htmlFor="add-pkg-days" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Days <span className="text-rose-500">*</span></label>
                         <input
+                          id="add-pkg-days"
                           type="number"
                           required
                           min="1"
@@ -1905,8 +1919,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Nights <span className="text-rose-500">*</span></label>
+                        <label htmlFor="add-pkg-nights" className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Nights <span className="text-rose-500">*</span></label>
                         <input
+                          id="add-pkg-nights"
                           type="number"
                           required
                           min="0"
@@ -2685,13 +2700,22 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
       {/* Edit Package Modal */}
       {showEditPackageForm && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
+        <div
+          ref={editPkgModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-pkg-modal-title"
+        >
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col h-[90vh] max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
-              <h3 className="text-base font-bold text-stone-900">Edit Vacation Package</h3>
+              <h3 id="edit-pkg-modal-title" className="text-base font-bold text-stone-900">Edit Vacation Package</h3>
               <button
+                type="button"
+                aria-label="Close modal"
                 onClick={() => { setShowEditPackageForm(false); setEditFormTab('basic'); }}
-                className="p-1 rounded-lg hover:bg-stone-100 text-stone-400 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer"
               >
                 <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

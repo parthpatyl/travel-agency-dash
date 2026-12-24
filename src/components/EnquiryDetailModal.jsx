@@ -7,6 +7,7 @@ import {
   getPackageUrl
 } from '../utils/commsPipeline'
 import EmailPreviewModal from './EmailPreviewModal'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
 
 const EyeIcon = ({ className }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -93,6 +94,7 @@ export default function EnquiryDetailModal({
   const [error, setError] = useState(null)
   const [copied, setCopied] = useState(false)
   const [showEmailPreview, setShowEmailPreview] = useState(false)
+  const modalRef = useModalFocusTrap(isOpen)
 
   const handleCopyWhatsApp = async () => {
     if (!enquiry) return
@@ -234,22 +236,31 @@ export default function EnquiryDetailModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 pt-20 sm:pt-24 pb-8 bg-stone-900/60 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200" role="dialog" aria-modal="true">
+    <div
+      ref={modalRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 pt-20 sm:pt-24 pb-8 bg-stone-900/60 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="enquiry-detail-modal-title"
+    >
       <div className="relative w-full max-w-2xl bg-white border border-stone-200/90 rounded-2xl shadow-2xl max-h-[85vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
         
         {/* Header */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-stone-100">
           <div>
-            <span className="text-[10px] font-mono text-stone-400 font-bold uppercase tracking-wider">
+            <span className="text-[10px] font-mono text-stone-500 font-bold uppercase tracking-wider">
               Enquiry Details
             </span>
-            <h3 className="text-base font-bold text-stone-950">
+            <h3 id="enquiry-detail-modal-title" className="text-base font-bold text-stone-950">
               {enquiryId}
             </h3>
           </div>
           <button 
+            type="button"
+            aria-label="Close enquiry details"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-600 transition-colors"
+            className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500 hover:text-stone-700 transition-colors cursor-pointer"
           >
             <XIcon className="w-5 h-5" />
           </button>

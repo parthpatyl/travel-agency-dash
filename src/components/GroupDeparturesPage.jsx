@@ -6,6 +6,7 @@ import ReadOnlyBanner from './ReadOnlyBanner'
 import { validatePrice, validateInteger, validateNumber } from '../utils/validation'
 import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import CurrencySegmentedControl from './CurrencySegmentedControl'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
 
 const API_URL_DEFAULT = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -34,6 +35,7 @@ function calculateEndDate(startDate, durationDays) {
 
 export default function GroupDeparturesPage({ groupDepartures, setGroupDepartures, packages = [], setPackages, addNotification, user, initialPackageFilter = null, onClearPackageFilter }) {
   const [showForm, setShowForm] = useState(false)
+  const groupDepModalRef = useModalFocusTrap(showForm)
   const [editing, setEditing] = useState(null)
   const [formTab, setFormTab] = useState('details')
   const [filterStatus, setFilterStatus] = useState('scheduled')
@@ -498,22 +500,22 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
       {/* Departures Grid / Table */}
       <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto -webkit-overflow-scrolling-touch">
-          <table className="w-full text-left border-collapse min-w-[780px]">
+          <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-stone-50 border-b border-stone-200 text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-                <th className="py-3 px-4">Departure Title</th>
-                <th className="py-3 px-4">Base Package</th>
-                <th className="py-3 px-4">Date Range</th>
-                <th className="py-3 px-4">Slots Available</th>
-                <th className="py-3 px-4">Price Modifier</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+              <tr className="bg-stone-50 border-b border-stone-200 text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                <th className="py-3 px-3">Departure Title</th>
+                <th className="py-3 px-3">Base Package</th>
+                <th className="py-3 px-3">Date Range</th>
+                <th className="py-3 px-3">Slots Available</th>
+                <th className="py-3 px-3">Price Modifier</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-200/80 bg-white">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-stone-400 text-sm italic">
+                  <td colSpan="7" className="py-12 text-center text-stone-500 text-sm italic">
                     No group departures matching criteria.
                   </td>
                 </tr>
@@ -526,25 +528,25 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                   
                   return (
                     <tr key={dep.id} className="hover:bg-amber-50/25 transition-colors border-b border-stone-100 last:border-b-0">
-                      <td className="py-3 px-4">
-                        <span className="font-bold text-stone-900 text-sm block leading-snug">{dep.title}</span>
-                        {dep.notes && <span className="text-xs text-stone-400 mt-0.5 block truncate max-w-xs">{dep.notes}</span>}
+                      <td className="py-3 px-3 max-w-[170px]">
+                        <span className="font-bold text-stone-900 text-sm block leading-snug truncate" title={dep.title}>{dep.title}</span>
+                        {dep.notes && <span className="text-xs text-stone-500 mt-0.5 block truncate">{dep.notes}</span>}
                         {dep.itinerary && dep.itinerary.length > 0 && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 mt-1">
                             📅 {dep.itinerary.length} Days Itinerary
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-4">
-                        <span className="text-xs text-stone-800 font-semibold block">{dep.packageName || 'Base Package'}</span>
-                        <span className="text-[11px] text-stone-400 block mt-0.5">{dep.packageRegion || 'Region'}</span>
+                      <td className="py-3 px-3 max-w-[160px]">
+                        <span className="text-xs text-stone-800 font-semibold block truncate" title={dep.packageName || 'Base Package'}>{dep.packageName || 'Base Package'}</span>
+                        <span className="text-[11px] text-stone-500 block mt-0.5 truncate">{dep.packageRegion || 'Region'}</span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span className="text-xs text-stone-750 font-medium block">{formatDateDisplay(dep.departureDate)}</span>
-                        <span className="text-[11px] text-stone-400 font-medium block mt-0.5">to {formatDateDisplay(dep.returnDate)}</span>
+                        <span className="text-[11px] text-stone-500 font-medium block mt-0.5">to {formatDateDisplay(dep.returnDate)}</span>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5 max-w-[150px]">
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2.5 max-w-[140px]">
                           <div className="flex-1 bg-stone-100 rounded-full h-1.5 overflow-hidden">
                             <div className="bg-amber-600 h-full rounded-full" style={{ width: `${pct}%` }}></div>
                           </div>
@@ -553,7 +555,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                           </span>
                         </div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span className={`text-xs font-bold tabular-nums ${dep.priceModifier > 0 ? 'text-amber-700' : dep.priceModifier < 0 ? 'text-emerald-700' : 'text-stone-500'}`}>
                           {dep.priceModifier > 0
                             ? `+${formatCurrency(dep.priceModifier, depCurrency)}`
@@ -562,12 +564,12 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                               : formatCurrency(0, depCurrency)}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span className={`inline-block px-2.5 py-0.5 text-[10px] font-extrabold uppercase rounded-full border ${getStatusBadgeClass(dep.status)}`}>
                           {dep.status}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           {canWrite && (
                             <button onClick={() => openEdit(dep)} className="py-1 px-3 border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-lg text-xs font-bold transition-all cursor-pointer">Edit</button>
@@ -588,7 +590,14 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
 
       {/* Add / Edit Modal */}
       {showForm && createPortal(
-        <div className="fixed inset-0 z-[100] bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 min-h-screen overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="group-dep-modal-title">
+        <div
+          ref={groupDepModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-[100] bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 min-h-screen overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="group-dep-modal-title"
+        >
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
             <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/70 shrink-0">

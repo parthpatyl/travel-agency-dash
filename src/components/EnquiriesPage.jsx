@@ -6,6 +6,7 @@ import { generateWhatsAppUrl, getPackageUrl } from '../utils/commsPipeline'
 import EmailPreviewModal from './EmailPreviewModal'
 import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeShort } from '../utils/travellers'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
 
 const MailIcon = ({ className = 'w-3.5 h-3.5' }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -50,6 +51,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
 
   // Modal states for Create Enquiry
   const [showAddForm, setShowAddForm] = useState(false)
+  const addEnquiryModalRef = useModalFocusTrap(showAddForm)
   const [clientMode, setClientMode] = useState('existing') // 'existing' | 'new'
   const [selectedClient, setSelectedClient] = useState('')
   const [newClientName, setNewClientName] = useState('')
@@ -445,7 +447,14 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
     <div className="space-y-6">
       {/* Create Enquiry Overlay Modal */}
       {showAddForm && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="enquiry-modal-title">
+        <div
+          ref={addEnquiryModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="enquiry-modal-title"
+        >
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
             <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
@@ -543,8 +552,9 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Destination / Package</label>
+                  <label htmlFor="enquiry-destination" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Destination / Package</label>
                   <input
+                    id="enquiry-destination"
                     type="text"
                     required
                     placeholder="e.g. Bali, Indonesia or Package Name"
@@ -555,8 +565,9 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Travel Date</label>
+                  <label htmlFor="enquiry-travel-date" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Travel Date</label>
                   <input
+                    id="enquiry-travel-date"
                     type="date"
                     required
                     value={travelDate}
@@ -784,14 +795,14 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-stone-50 border-b border-stone-200">
-                  <th className="text-left px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">ID</th>
-                  <th className="text-left px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Customer</th>
-                  <th className="text-left px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Lead Source</th>
-                  <th className="text-left px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Destination</th>
-                  <th className="text-left px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Travel Date</th>
-                  <th className="text-center px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Guests</th>
-                  <th className="text-center px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Status</th>
-                  <th className="text-right px-4 py-3 font-bold text-stone-500 uppercase tracking-wider">Submitted</th>
+                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">ID</th>
+                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Customer</th>
+                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Lead Source</th>
+                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Destination</th>
+                  <th className="text-left px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Travel Date</th>
+                  <th className="text-center px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Guests</th>
+                  <th className="text-center px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Status</th>
+                  <th className="text-right px-3 py-3 font-bold text-stone-600 uppercase tracking-wider">Submitted</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -804,45 +815,47 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                       className="hover:bg-stone-50/80 transition-colors cursor-pointer"
                       onClick={() => onSelectEnquiry && onSelectEnquiry(enq.id)}
                     >
-                      <td className="px-4 py-3 font-mono text-[11px] text-stone-500 font-semibold">
+                      <td className="px-3 py-3 font-mono text-[11px] text-stone-500 font-semibold whitespace-nowrap">
                         {enq.id}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3 max-w-[190px]">
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-stone-800">{enq.name}</span>
+                            <span className="font-semibold text-stone-800 truncate">{enq.name}</span>
                             {(enq.leadSource === 'Itinerary Download' || enq.isItineraryDownload || enq.source === 'itinerary_download') && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 border border-purple-200">
                                 Itinerary Download
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-stone-400">
-                            <span>{enq.email}</span>
+                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-stone-500 truncate">
+                            <span className="truncate">{enq.email}</span>
                             {enq.phone && (
                               <>
-                                <span>•</span>
-                                <span className="font-mono tabular-nums">{enq.phone}</span>
+                                <span aria-hidden="true">•</span>
+                                <span className="font-mono tabular-nums shrink-0">{enq.phone}</span>
                               </>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-stone-700">
+                      <td className="px-3 py-3 text-stone-700 max-w-[130px]">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-xs text-stone-800">
+                          <span className="font-semibold text-xs text-stone-800 truncate">
                             {enq.leadSource || (enq.isItineraryDownload ? 'Itinerary Download' : 'Direct/Other')}
                           </span>
                           {enq.leadSource === 'Referral' && enq.referralName && (
-                            <span className="text-[10px] text-amber-700 font-medium">
+                            <span className="text-[10px] text-amber-700 font-medium truncate">
                               via {enq.referralName}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-stone-700 font-medium">{enq.destination}</td>
-                      <td className="px-4 py-3 text-stone-600">{formatDate(enq.travelDate)}</td>
-                      <td className="px-4 py-3 text-center text-stone-600">
+                      <td className="px-3 py-3 text-stone-700 font-medium max-w-[170px]">
+                        <span className="block truncate" title={enq.destination}>{enq.destination}</span>
+                      </td>
+                      <td className="px-3 py-3 text-stone-600 whitespace-nowrap">{formatDate(enq.travelDate)}</td>
+                      <td className="px-3 py-3 text-center text-stone-600 whitespace-nowrap">
                         {(() => {
                           const eAdults = enq.adults ?? enq.preferences?.adults
                           const eChildren = enq.children ?? enq.preferences?.children
@@ -858,7 +871,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                             <div>
                               <span className="font-semibold text-stone-800">{enq.guests}</span>
                               {hasSplit && (
-                                <span className="block text-[10px] text-stone-400">
+                                <span className="block text-[10px] text-stone-500">
                                   {Number(eAdults ?? enq.guests ?? 1)}A · {childrenCount}C{agesText}
                                 </span>
                               )}
@@ -866,7 +879,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                           )
                         })()}
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-3 py-3 text-center">
                         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <select
                             value={enq.status || 'logged'}
@@ -927,7 +940,7 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right text-stone-400 text-[11px]">
+                      <td className="px-3 py-3 text-right text-stone-500 text-[11px] whitespace-nowrap">
                         {formatDate(enq.submittedAt)}
                       </td>
                     </tr>

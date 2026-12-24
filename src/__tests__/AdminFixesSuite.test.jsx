@@ -1,13 +1,15 @@
+import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import CorporatePackagesPage from '../components/CorporatePackagesPage'
 import EnquiriesPage from '../components/EnquiriesPage'
 import EnquiryDetailModal from '../components/EnquiryDetailModal'
 import ClientsPage from '../components/ClientsPage'
-import BookingsPage from '../components/BookingsPage'
+import BookingsPage, { parseDateToInputFormat } from '../components/BookingsPage'
 import TravellersSelector from '../components/TravellersSelector'
 import CurrencySegmentedControl from '../components/CurrencySegmentedControl'
 import GroupDeparturesPage from '../components/GroupDeparturesPage'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
 import App from '../App'
 
 describe('CorporatePackagesPage Currency Selector', () => {
@@ -538,5 +540,137 @@ describe('BookingsPage TravellersSelector, Draft & Child Ages', () => {
     fireEvent.click(screen.getByRole('button', { name: /Edit Booking/i }))
     expect(screen.getByLabelText('Child 1 age').value).toBe('0')
     expect(screen.getByLabelText('Child 2 age').value).toBe('5')
+  })
+})
+
+describe('Live Admin Fixes & Accessibility Suite', () => {
+  it('parseDateToInputFormat avoids UTC -1 day shift for "10 Jan 2027" and ISO/slash formats', () => {
+    expect(parseDateToInputFormat('10 Jan 2027')).toBe('2027-01-10')
+    expect(parseDateToInputFormat('05 Feb 2027')).toBe('2027-02-05')
+    expect(parseDateToInputFormat('2027-01-10')).toBe('2027-01-10')
+    expect(parseDateToInputFormat('2027-01-10T00:00:00.000Z')).toBe('2027-01-10')
+    expect(parseDateToInputFormat('10/01/2027')).toBe('2027-01-10')
+    expect(parseDateToInputFormat('')).toBe('')
+  })
+
+  it('ClientsPage renders plain span (not tel: link) for "Not Listed" emergency phone and clean header separator', () => {
+    const clientWithNotListed = {
+      id: 'C-99',
+      name: 'Kabir Shah',
+      email: 'kabir@example.com',
+      phone: '+919876543210',
+      status: 'Active',
+      tier: 'Silver',
+      ltv: '₹0',
+      bookingsCount: 0,
+      adults: 1,
+      children: 0,
+      preferences: {},
+      passport: { number: 'Pending', expires: 'Pending', status: 'Pending' },
+      visa: { country: 'Pending', expires: 'Pending', class: 'Tourist' },
+      emergencyContact: { name: 'Not Listed', phone: 'Not Listed', relation: 'Not Listed' },
+      logs: []
+    }
+
+    render(
+      <ClientsPage
+        clients={[clientWithNotListed]}
+        setClients={vi.fn()}
+        bookings={[]}
+        addNotification={vi.fn()}
+        user={{ id: 'U1', role: 'admin' }}
+      />
+    )
+
+    fireEvent.click(screen.getByText('Kabir Shah'))
+    const notListedNodes = screen.getAllByText('Not Listed')
+    expect(notListedNodes.length).toBeGreaterThanOrEqual(3)
+    notListedNodes.forEach((node) => {
+      expect(node.tagName).toBe('SPAN')
+      expect(node.closest('a')).toBeNull()
+    })
+    expect(document.querySelector('a[href^="tel:Not Listed"]')).toBeNull()
+    expect(screen.getByText('C-99')).toBeInTheDocument()
+  })
+
+  it('BookingsPage uses non-clipping min-w-0 panels, flex-wrap Cancelled filter pill, and non-overlapping contact row', () => {
+    const { container } = render(
+      <BookingsPage
+        bookings={[
+          {
+            id: 'BK-501',
+            client: 'Ananya Rao',
+            package: 'Swiss Alps Grand Tour',
+            currency: 'INR',
+            amount: 180000,
+            date: '10 Jan 2027',
+            status: 'Confirmed',
+            guests: 2,
+            adults: 2,
+            children: 0,
+            clientPhone: '+91 98765 43210',
+            clientEmail: 'ananya@example.com',
+            progress: { quoteSent: true, depositPaid: false, flightsConfirmed: false, finalPayment: false }
+          }
+        ]}
+        setBookings={vi.fn()}
+        clients={[]}
+        setClients={vi.fn()}
+        packages={[]}
+        addNotification={vi.fn()}
+        user={{ id: 'U1', role: 'admin' }}
+      />
+    )
+
+    const cancelledBtn = screen.getByRole('button', { name: 'Cancelled' })
+    expect(cancelledBtn.className).toContain('text-stone-600')
+    expect(cancelledBtn.parentElement.className).toContain('flex-wrap')
+
+    expect(container.querySelector('.xl\\:col-span-2.min-w-0')).not.toBeNull()
+    expect(container.querySelector('.xl\\:col-span-1.min-w-0')).not.toBeNull()
+
+    fireEvent.click(screen.getByText('BK-501'))
+    const phoneNode = screen.getByText('+91 98765 43210')
+    expect(phoneNode.className).toContain('truncate')
+    expect(phoneNode.closest('.flex-wrap')).not.toBeNull()
+  })
+
+  it('useModalFocusTrap traps Tab/Shift+Tab inside dialog and restores focus on close', () => {
+    function TrapHarness() {
+      const [open, setOpen] = useState(false)
+      const modalRef = useModalFocusTrap(open)
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>Open Trap</button>
+          {open && (
+            <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1}>
+              <button type="button">First Btn</button>
+              <button type="button" onClick={() => setOpen(false)}>Close Btn</button>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    render(<TrapHarness />)
+    const trigger = screen.getByRole('button', { name: 'Open Trap' })
+    trigger.focus()
+    fireEvent.click(trigger)
+
+    const firstBtn = screen.getByRole('button', { name: 'First Btn' })
+    const closeBtn = screen.getByRole('button', { name: 'Close Btn' })
+    expect(document.activeElement).toBe(firstBtn)
+
+    // Shift+Tab from first wraps to last
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(closeBtn)
+
+    // Tab from last wraps back to first
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: false })
+    expect(document.activeElement).toBe(firstBtn)
+
+    // Closing restores focus to trigger button
+    fireEvent.click(closeBtn)
+    expect(document.activeElement).toBe(trigger)
   })
 })

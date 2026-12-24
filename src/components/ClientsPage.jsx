@@ -8,6 +8,7 @@ import { DEFAULT_AVATAR_IMAGE } from '../utils/image'
 import OptimizedImage from './OptimizedImage'
 import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeLabel, formatChildAgeShort } from '../utils/travellers'
+import useModalFocusTrap from '../utils/useModalFocusTrap'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const DEFAULT_AVATAR = DEFAULT_AVATAR_IMAGE
@@ -77,6 +78,8 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   const canDeleteClient = roleHas(user?.role, 'delete:clients')
   const [showAddForm, setShowAddForm] = useState(false)
   const [showEditForm, setShowEditForm] = useState(false)
+  const addClientModalRef = useModalFocusTrap(showAddForm)
+  const editClientModalRef = useModalFocusTrap(showEditForm)
   const [logClient, setLogClient] = useState(null)
   const [logText, setLogText] = useState('')
 
@@ -723,10 +726,14 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                       {selectedClient.tier}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-stone-400 mt-0.5">
-                    <span className="font-mono text-[11px] font-semibold">{activeSelectedClient.id}</span>
-                    <span>•</span>
-                    <span>Status: <strong className={activeSelectedClient.status === 'Cancelled' ? 'text-rose-600' : 'text-emerald-700'}>{activeSelectedClient.status}</strong></span>
+                  <div className="flex items-center gap-2 text-xs text-stone-500 mt-0.5">
+                    {activeSelectedClient.id && (
+                      <>
+                        <span className="font-mono text-[11px] font-semibold">{activeSelectedClient.id}</span>
+                        <span aria-hidden="true">•</span>
+                      </>
+                    )}
+                    <span>Status: <strong className={activeSelectedClient.status === 'Cancelled' ? 'text-rose-600' : 'text-emerald-700'}>{activeSelectedClient.status || 'Active'}</strong></span>
                   </div>
                 </div>
               </div>
@@ -829,20 +836,24 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
 
                   {/* Emergency Contact */}
                   <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs space-y-3">
-                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block">Emergency Contact</span>
+                    <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider block">Emergency Contact</span>
                     <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/40 text-xs space-y-2">
                       <div className="flex justify-between">
-                        <span className="text-stone-400">Full Name:</span>
+                        <span className="text-stone-500">Full Name:</span>
                         <span className="font-bold text-stone-800">{detailClient.emergencyContact?.name || 'Not Listed'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-stone-400">Phone No:</span>
-                        <a href={`tel:${detailClient.emergencyContact?.phone}`} className="font-semibold text-amber-700 hover:underline">
-                          {detailClient.emergencyContact?.phone || 'Not Listed'}
-                        </a>
+                        <span className="text-stone-500">Phone No:</span>
+                        {detailClient.emergencyContact?.phone && detailClient.emergencyContact.phone !== 'Not Listed' ? (
+                          <a href={`tel:${detailClient.emergencyContact.phone}`} className="font-semibold text-amber-700 hover:underline">
+                            {detailClient.emergencyContact.phone}
+                          </a>
+                        ) : (
+                          <span className="font-medium text-stone-600">Not Listed</span>
+                        )}
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-stone-400">Relationship:</span>
+                        <span className="text-stone-500">Relationship:</span>
                         <span className="font-medium text-stone-600">{detailClient.emergencyContact?.relation || 'Not Listed'}</span>
                       </div>
                     </div>
@@ -1227,7 +1238,14 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
 
       {/* Add Client Modal */}
       {showAddForm && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="add-client-heading">
+        <div
+          ref={addClientModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-client-heading"
+        >
           <div className="bg-white border border-stone-200/90 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col my-auto overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Header (Fixed / Sticky) */}
             <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 flex justify-between items-center bg-stone-50/50 shrink-0">
@@ -1289,10 +1307,11 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                    <label htmlFor="new-client-name" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
                       Full Name <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="new-client-name"
                       type="text"
                       required
                       placeholder="e.g. John Evans"
@@ -1302,10 +1321,11 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                    <label htmlFor="new-client-email" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
                       Email Address <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="new-client-email"
                       type="email"
                       required
                       placeholder="e.g. john.evans@example.com"
@@ -1317,10 +1337,11 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="new-client-phone" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
                     Phone Number <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="new-client-phone"
                     type="tel"
                     required
                     placeholder="e.g. +44 7946 0912"
@@ -1569,13 +1590,22 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
 
       {/* Edit Client Modal */}
       {showEditForm && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200" role="dialog" aria-modal="true">
+        <div
+          ref={editClientModalRef}
+          tabIndex={-1}
+          className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-client-heading"
+        >
           <div className="bg-white border border-stone-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in duration-200">
             <div className="flex justify-between items-center px-6 py-4 sm:px-8 sm:py-5 border-b border-stone-100 shrink-0">
-              <h3 className="text-base font-bold text-stone-900">Edit Client CRM Profile</h3>
+              <h3 id="edit-client-heading" className="text-base font-bold text-stone-900">Edit Client CRM Profile</h3>
               <button 
+                type="button"
+                aria-label="Close modal"
                 onClick={() => setShowEditForm(false)}
-                className="p-1 rounded-lg hover:bg-stone-100 text-stone-400"
+                className="p-1 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer"
               >
                 <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
