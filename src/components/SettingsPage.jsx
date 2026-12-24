@@ -47,7 +47,10 @@ export default function SettingsPage({
     subtitle: '',
     imageUrl: '',
     linkUrl: '',
-    buttonText: 'Explore Offer'
+    buttonText: 'Explore Offer',
+    placement: 'after_highlights',
+    badgeText: '',
+    isActive: true
   })
 
   const heroSection = settings.heroSection ?? {
@@ -258,7 +261,10 @@ export default function SettingsPage({
     const payload = {
       ...offerForm,
       linkUrl: offerForm.linkUrl || offerForm.targetPage || 'destinations',
-      buttonText: offerForm.buttonText || 'Explore Offer'
+      buttonText: offerForm.buttonText || 'Explore Offer',
+      placement: offerForm.placement || 'after_highlights',
+      badgeText: (offerForm.badgeText || '').trim(),
+      isActive: offerForm.isActive !== false
     }
     let updatedOffers
     if (editingOfferId) {
@@ -275,13 +281,35 @@ export default function SettingsPage({
       sectionName: 'Special Promotional Offers',
       changes: [
         { label: 'Offer Title', newVal: offerForm.title },
+        { label: 'Placement Slot', newVal: payload.placement === 'after_packages' ? 'After Packages (Before Departures)' : 'After Highlights (Above Packages)' },
         { label: 'Offer Redirect Link', newVal: payload.linkUrl },
         { label: 'Banner Image', newVal: offerForm.imageUrl }
       ]
     })
-    setOfferForm({ title: '', subtitle: '', imageUrl: '', linkUrl: '', buttonText: 'Explore Offer' })
+    setOfferForm({
+      title: '',
+      subtitle: '',
+      imageUrl: '',
+      linkUrl: '',
+      buttonText: 'Explore Offer',
+      placement: 'after_highlights',
+      badgeText: '',
+      isActive: true
+    })
     setEditingOfferId(null)
     setIsOfferFormOpen(false)
+  }
+
+  const handleToggleOfferActive = (id) => {
+    if (!canWriteSettings) {
+      if (addNotification) addNotification('You do not have permission to modify settings', 'error')
+      return
+    }
+    const currentOffers = settings.specialOffers ?? []
+    const updatedOffers = currentOffers.map(o =>
+      o.id === id ? { ...o, isActive: o.isActive === false } : o
+    )
+    setSettings({ ...settings, specialOffers: updatedOffers })
   }
 
   const handleDeleteOffer = (id) => {
@@ -1415,7 +1443,16 @@ export default function SettingsPage({
                 type="button"
                 onClick={() => {
                   setEditingOfferId(null)
-                  setOfferForm({ title: '', subtitle: '', imageUrl: '', buttonText: 'Explore Offer', linkUrl: '' })
+                  setOfferForm({
+                    title: '',
+                    subtitle: '',
+                    imageUrl: '',
+                    buttonText: 'Explore Offer',
+                    linkUrl: '',
+                    placement: 'after_highlights',
+                    badgeText: '',
+                    isActive: true
+                  })
                   setIsOfferFormOpen(true)
                 }}
                 className="px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
@@ -1463,7 +1500,7 @@ export default function SettingsPage({
                       className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg font-mono"
                     />
                     <p className="text-[10px] text-stone-400 mt-1">
-                      Direct link: external URL (<code>https://...</code>), page (<code>booking</code>, <code>about</code>, <code>enquiry</code>), or package ID.
+                      Direct link: external URL (<code>https://...</code>), page (<code>booking</code>, <code>group-tours</code>, <code>about</code>, <code>enquiry</code>), or package ID.
                     </p>
                   </div>
                   <div>
@@ -1530,6 +1567,39 @@ export default function SettingsPage({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-1">Homepage Placement Slot</label>
+                    <select
+                      value={offerForm.placement || 'after_highlights'}
+                      onChange={(e) => setOfferForm({ ...offerForm, placement: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg text-stone-700"
+                    >
+                      <option value="after_highlights">Slot 1: After Highlights (Above Packages)</option>
+                      <option value="after_packages">Slot 2: After Packages (Before Departures)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-1">Badge Label (Optional)</label>
+                    <input
+                      type="text"
+                      value={offerForm.badgeText || ''}
+                      onChange={(e) => setOfferForm({ ...offerForm, badgeText: e.target.value })}
+                      placeholder={offerForm.placement === 'after_packages' ? 'Featured Spotlight' : 'Special Offer'}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 px-3 py-1.5 bg-white border border-stone-200 rounded-lg cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={offerForm.isActive !== false}
+                      onChange={(e) => setOfferForm({ ...offerForm, isActive: e.target.checked })}
+                      className="rounded border-stone-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span className="text-xs font-semibold text-stone-700">Active on Customer Site</span>
+                  </label>
+                </div>
+
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -1564,7 +1634,21 @@ export default function SettingsPage({
                       />
                     )}
                     <div className="min-w-0">
-                      <h4 className="text-xs font-bold text-stone-900 truncate">{offer.title}</h4>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h4 className="text-xs font-bold text-stone-900 truncate">{offer.title}</h4>
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                          (offer.placement || 'after_highlights') === 'after_packages'
+                            ? 'text-sky-700 bg-sky-50 border-sky-200/70'
+                            : 'text-stone-600 bg-white border-stone-200'
+                        }`}>
+                          {(offer.placement || 'after_highlights') === 'after_packages' ? 'Before Departures' : 'Above Packages'}
+                        </span>
+                        {offer.isActive === false && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-200 text-stone-600">
+                            Hidden
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-stone-500 truncate mt-0.5">{offer.subtitle}</p>
                       {offer.linkUrl && (
                         <span className="inline-block mt-1 text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60 font-mono truncate max-w-full">
@@ -1576,8 +1660,20 @@ export default function SettingsPage({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
+                      onClick={() => handleToggleOfferActive(offer.id)}
+                      className="px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-200 rounded cursor-pointer"
+                    >
+                      {offer.isActive === false ? 'Show' : 'Hide'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
-                        setOfferForm(offer)
+                        setOfferForm({
+                          ...offer,
+                          placement: offer.placement || 'after_highlights',
+                          badgeText: offer.badgeText || '',
+                          isActive: offer.isActive !== false
+                        })
                         setEditingOfferId(offer.id)
                         setIsOfferFormOpen(true)
                       }}
