@@ -45,6 +45,16 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
   const canDelete = roleHas(user?.role, 'delete:bookings')
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
+  const [isWideScreen, setIsWideScreen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1440 : false
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const handleResize = () => setIsWideScreen(window.innerWidth >= 1440)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
   const [enquiries, setEnquiries] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -817,7 +827,136 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
             {search ? 'No enquiries match your search.' : 'No enquiries yet.'}
           </p>
         </div>
+      ) : !isWideScreen ? (
+        /* Card/row-list layout under 1440px to prevent horizontal scrolling */
+        <div className="space-y-3">
+          {filtered.map((enq) => {
+            const isUpdating = updatingId === enq.id
+            return (
+              <article
+                key={enq.id}
+                onClick={() => onSelectEnquiry && onSelectEnquiry(enq.id)}
+                className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 hover:border-amber-300 hover:shadow-sm transition-all cursor-pointer space-y-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-stone-700 bg-stone-100 px-2 py-0.5 rounded-md" title={enq.id}>
+                        {enq.shortRef || enq.id}
+                      </span>
+                      <span className="text-sm font-bold text-stone-900 truncate">{enq.name}</span>
+                      {(enq.leadSource === 'Itinerary Download' || enq.isItineraryDownload || enq.source === 'itinerary_download') && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 border border-purple-200">
+                          Itinerary Download
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-stone-500 mt-1 truncate">
+                      {enq.email}{enq.phone ? ` • ${enq.phone}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-xs text-stone-500 whitespace-nowrap">{formatDate(enq.submittedAt)}</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-stone-700 bg-stone-50/70 rounded-xl p-3 border border-stone-100">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-400">Destination</span>
+                    <span className="font-semibold text-stone-800 truncate block">{enq.destination || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-400">Travel Date</span>
+                    <span className="font-medium text-stone-700">{formatDate(enq.travelDate)}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-400">Guests / Source</span>
+                    {(() => {
+                      const eAdults = enq.adults ?? enq.preferences?.adults
+                      const eChildren = enq.children ?? enq.preferences?.children
+                      const childrenCount = Number(eChildren ?? 0)
+                      const rawChildAges = Array.isArray(enq.childAges) && enq.childAges.length > 0
+                        ? enq.childAges
+                        : (Array.isArray(enq.preferences?.childAges) ? enq.preferences.childAges : [])
+                      const agesText = childrenCount > 0 && rawChildAges.length > 0
+                        ? ` (${rawChildAges.slice(0, childrenCount).map(formatChildAgeShort).join(', ')})`
+                        : ''
+                      const hasSplit = eAdults !== undefined || eChildren !== undefined
+                      return (
+                        <div className="font-medium text-stone-700">
+                          <span>{enq.guests} • {enq.leadSource || (enq.isItineraryDownload ? 'Itinerary Download' : 'Direct/Other')}</span>
+                          {hasSplit && (
+                            <span className="block text-[10px] text-stone-500">
+                              {Number(eAdults ?? enq.guests ?? 1)}A · {childrenCount}C{agesText}
+                            </span>
+                          )}
+                          {enq.leadSource === 'Referral' && enq.referralName && (
+                            <span className="block text-[10px] text-amber-700 font-medium truncate">
+                              via {enq.referralName}
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })()}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                  <select
+                    aria-label={`Status for ${enq.name}`}
+                    value={enq.status || 'logged'}
+                    disabled={isUpdating}
+                    onChange={(e) => updateStatus(enq.id, e.target.value)}
+                    className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border cursor-pointer outline-none ${STATUS_COLORS[enq.status] || STATUS_COLORS.logged}`}
+                  >
+                    {STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
+                    ))}
+                  </select>
+
+                  <div className="flex items-center gap-2">
+                    {enq.phone && (
+                      <a
+                        href={generateWhatsAppUrl(enq, packages)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`WhatsApp ${enq.name}`}
+                        aria-label={`WhatsApp ${enq.name}`}
+                        className="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200/80 transition-all"
+                      >
+                        <WhatsAppIcon className="w-4 h-4 fill-current" />
+                      </a>
+                    )}
+                    {enq.email && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEmailEnquiry(enq)}
+                        title={`Preview Concierge Email for ${enq.name}`}
+                        aria-label={`Preview Concierge Email for ${enq.name}`}
+                        className="p-2 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white border border-amber-200/80 transition-all cursor-pointer"
+                      >
+                        <MailIcon className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(enq)}
+                        title={`Delete enquiry ${enq.shortRef || enq.id}`}
+                        aria-label={`Delete enquiry ${enq.shortRef || enq.id}`}
+                        className="p-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200/80 transition-all cursor-pointer"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
       ) : (
+        /* Full table only on wide monitors (>= 1440px) */
         <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

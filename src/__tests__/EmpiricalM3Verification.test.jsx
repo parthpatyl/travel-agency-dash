@@ -428,11 +428,11 @@ describe('Empirical Verification Suite — Milestone 3 (Challenger Verification)
       })
 
       // Leila Croft should have Itinerary Download badge
-      const leilaRow = screen.getByText('Leila Croft').closest('tr')
+      const leilaRow = screen.getByText('Leila Croft').closest('tr, article')
       expect(leilaRow).toHaveTextContent('Itinerary Download')
 
       // Nathan Drake should NOT have Itinerary Download badge
-      const nathanRow = screen.getByText('Nathan Drake').closest('tr')
+      const nathanRow = screen.getByText('Nathan Drake').closest('tr, article')
       expect(nathanRow).not.toHaveTextContent('Itinerary Download')
       expect(nathanRow).toHaveTextContent('Google/Search')
     })
