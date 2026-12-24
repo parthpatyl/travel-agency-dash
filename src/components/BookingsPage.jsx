@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/currency'
 import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeLabel } from '../utils/travellers'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 
 const MONTHS_MAP = {
   jan: '01',
@@ -106,6 +107,7 @@ export default function BookingsPage({
   token
 }) {
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 250)
   const searchInputRef = useRef(null)
   const [statusFilter, setStatusFilter] = useState('All')
   const [selectedBooking, setSelectedBooking] = useState(null)
@@ -871,9 +873,10 @@ export default function BookingsPage({
   }
 
   const filtered = bookings.filter(b => {
-    const matchesSearch = (b.client || '').toLowerCase().includes(search.toLowerCase()) || 
-                          (b.package || '').toLowerCase().includes(search.toLowerCase()) ||
-                          (b.id || '').toLowerCase().includes(search.toLowerCase())
+    const q = debouncedSearch.toLowerCase()
+    const matchesSearch = (b.client || '').toLowerCase().includes(q) || 
+                          (b.package || '').toLowerCase().includes(q) ||
+                          (b.id || '').toLowerCase().includes(q)
     
     const matchesStatus = statusFilter === 'All' || b.status === statusFilter
     

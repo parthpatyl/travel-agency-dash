@@ -9,6 +9,7 @@ import OptimizedImage from './OptimizedImage'
 import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeLabel, formatChildAgeShort } from '../utils/travellers'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const DEFAULT_AVATAR = DEFAULT_AVATAR_IMAGE
@@ -35,6 +36,7 @@ const formatPhoneDisplay = (phone) => {
 
 export default function ClientsPage({ clients = [], setClients, bookings = [], initialSelectedClientId = null, onSelectClient = null, onBookForClient = null, user = { role: 'admin' }, addNotification }) {
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 250)
   const searchInputRef = useRef(null)
   const [selectedClient, setSelectedClient] = useState(() => {
     if (initialSelectedClientId) {
@@ -655,11 +657,12 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
   }
 
 
-  const filtered = clientsWithStats.filter(c => 
-    (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
-    (c.email || '').toLowerCase().includes(search.toLowerCase()) ||
-    (c.id || '').toLowerCase().includes(search.toLowerCase())
-  )
+  const filtered = clientsWithStats.filter(c => {
+    const q = debouncedSearch.toLowerCase()
+    return (c.name || '').toLowerCase().includes(q) ||
+      (c.email || '').toLowerCase().includes(q) ||
+      (c.id || '').toLowerCase().includes(q)
+  })
 
   const getTierColor = (tier) => {
     switch (tier) {

@@ -92,6 +92,8 @@ export default function OptimizedImage({
       src={currentSrc}
       srcSet={currentSrcSet}
       sizes={currentSrcSet ? sizes || '100vw' : undefined}
+      width={width}
+      height={rest.height}
       alt={alt}
       loading={loading}
       decoding={decoding}
