@@ -8,6 +8,7 @@ import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeLabel } from '../utils/travellers'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import useIsWideScreen from '../hooks/useIsWideScreen'
 
 const MONTHS_MAP = {
   jan: '01',
@@ -108,6 +109,7 @@ export default function BookingsPage({
 }) {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 250)
+  const isWideScreen = useIsWideScreen(1440)
   const searchInputRef = useRef(null)
   const [statusFilter, setStatusFilter] = useState('All')
   const [selectedBooking, setSelectedBooking] = useState(null)
@@ -1041,6 +1043,94 @@ export default function BookingsPage({
           </div>
 
           <div className="bg-white border border-stone-200/80 rounded-2xl shadow-sm overflow-hidden">
+            {!isWideScreen ? (
+              <div className="divide-y divide-stone-100">
+                {filtered.length > 0 ? (
+                  filtered.map((b) => {
+                    const bCurrency = getBookingCurrency(b)
+                    return (
+                      <article
+                        key={b.id}
+                        onClick={() => setSelectedBooking(b)}
+                        className={`p-4 space-y-2.5 text-xs cursor-pointer transition-colors hover:bg-stone-50/70 ${
+                          selectedBooking?.id === b.id ? 'bg-amber-500/5' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-stone-900 text-sm truncate">{b.client}</span>
+                              {(b.leadSource === 'Itinerary Download' || b.isItineraryDownload || b.source === 'itinerary_download') && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 border border-purple-200">
+                                  Itinerary Download
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-mono text-[11px] text-stone-500 mt-0.5">
+                              {b.id}
+                              {b.guests > 1 && <span className="ml-1.5 text-[10px] text-stone-500">· {b.guests} guests</span>}
+                            </div>
+                          </div>
+                          <span className="font-bold text-stone-900 tabular-nums shrink-0 text-sm">
+                            {formatCurrency(b.amount, bCurrency)}
+                            {bCurrency === 'INR' && b.usdAmount != null && (
+                              <span className="block text-right text-[10px] text-stone-500 font-medium">{formatUSD(b.usdAmount)}</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-stone-600">
+                          <span className="truncate font-medium" title={b.package}>{b.package}</span>
+                          <span className="text-[11px] text-stone-500 whitespace-nowrap">{b.date}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {canWriteBooking ? (
+                              <select
+                                aria-label={`Booking status for ${b.id}`}
+                                value={b.status || 'Pending'}
+                                onChange={(e) => handleQuickStatusChange(b, e.target.value)}
+                                className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer outline-none transition-all ${
+                                  BOOKING_STATUS_COLORS[b.status] || BOOKING_STATUS_COLORS['Pending']
+                                }`}
+                              >
+                                {BOOKING_STATUS_OPTIONS.map((st) => (
+                                  <option key={st} value={st}>{st}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                BOOKING_STATUS_COLORS[b.status] || BOOKING_STATUS_COLORS['Pending']
+                              }`}>
+                                {b.status}
+                              </span>
+                            )}
+                            {pendingApprovalBookings.has(b.id) && (
+                              <span className="inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 text-blue-600 border border-blue-200/40">
+                                Pending Approval
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="text-amber-700 hover:text-amber-600 font-bold transition-all cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedBooking(b)
+                            }}
+                          >
+                            Inspect
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })
+                ) : (
+                  <div className="py-12 text-center text-stone-500 text-xs">
+                    No bookings match the search criteria.
+                  </div>
+                )}
+              </div>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -1148,6 +1238,7 @@ export default function BookingsPage({
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </div>
 

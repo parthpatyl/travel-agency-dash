@@ -397,7 +397,7 @@ describe('Empirical Verification Suite — Milestone 3 (Challenger Verification)
       expect(badges.length).toBe(3)
 
       // Delta User should not have the badge
-      const deltaRow = screen.getByText('Delta User').closest('tr')
+      const deltaRow = screen.getByText('Delta User').closest('tr, article')
       expect(deltaRow).not.toHaveTextContent('Itinerary Download')
     })
 

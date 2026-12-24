@@ -135,6 +135,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgNights, setPkgNights] = useState('4')
   const [pkgCurrency, setPkgCurrency] = useState('INR')
   const [pkgPrice, setPkgPrice] = useState('3000')
+  const [pkgPriceOnRequest, setPkgPriceOnRequest] = useState(false)
   const [pkgCostPrice, setPkgCostPrice] = useState('')
   const INDIAN_STATES = [
     'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
@@ -148,6 +149,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgRegion, setPkgRegion] = useState('Asia')
   const [pkgState, setPkgState] = useState('')
   const isAddingPkgRef = useRef(false)
+  const [isAddingPkg, setIsAddingPkg] = useState(false)
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
   const [pkgCategory, setPkgCategory] = useState('standard')
   const [pkgSlots, setPkgSlots] = useState('15')
@@ -186,11 +188,20 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [showEditPackageForm, setShowEditPackageForm] = useState(false)
   const addPkgModalRef = useModalFocusTrap(showAddPackageForm)
   const editPkgModalRef = useModalFocusTrap(showEditPackageForm)
+
+  // Lock body scroll while Create/Edit Package modals are open to prevent scroll-chaining jumps
+  useEffect(() => {
+    if (!showAddPackageForm && !showEditPackageForm) return undefined
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [showAddPackageForm, showEditPackageForm])
   const [editPkgName, setEditPkgName] = useState('')
   const [editPkgDays, setEditPkgDays] = useState('5')
   const [editPkgNights, setEditPkgNights] = useState('4')
   const [editPkgCurrency, setEditPkgCurrency] = useState('INR')
   const [editPkgPrice, setEditPkgPrice] = useState('3000')
+  const [editPkgPriceOnRequest, setEditPkgPriceOnRequest] = useState(false)
   const [editPkgCostPrice, setEditPkgCostPrice] = useState('')
   const [editPkgRegion, setEditPkgRegion] = useState('Asia')
   const [editPkgState, setEditPkgState] = useState('')
@@ -467,7 +478,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setEditPkgDays(String(numericDays))
     setEditPkgNights(parsedNights)
     setEditPkgCurrency(pkg.currency || 'INR')
-    setEditPkgPrice(pkg.basePrice != null ? pkg.basePrice.toString() : '0')
+    const hasPrice = pkg.basePrice != null && Number(pkg.basePrice) > 0
+    setEditPkgPriceOnRequest(!hasPrice)
+    setEditPkgPrice(hasPrice ? pkg.basePrice.toString() : '')
     setEditPkgCostPrice(pkg.costPrice != null ? pkg.costPrice.toString() : '')
     setEditPkgRegion(pkg.region || 'Asia')
     setEditPkgState(pkg.state || '')
@@ -507,12 +520,12 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const handleSaveEditPackage = async (e) => {
     e.preventDefault()
     if (editFormTab !== 'terms') return
-    if (!editPkgName || !editPkgDays || !editPkgPrice || !editPkgDescription || (!editPkgIsBespoke && !editPkgSlots)) {
+    if (!editPkgName || !editPkgDays || (!editPkgPriceOnRequest && !editPkgPrice) || !editPkgDescription || (!editPkgIsBespoke && !editPkgSlots)) {
       if (addNotification) {
         const missing = []
         if (!editPkgName) missing.push('Package Name')
         if (!editPkgDays) missing.push('Duration')
-        if (!editPkgPrice) missing.push('Price')
+        if (!editPkgPriceOnRequest && !editPkgPrice) missing.push('Price')
         if (!editPkgDescription) missing.push('Description')
         if (!editPkgIsBespoke && !editPkgSlots) missing.push('Total Slots')
         addNotification(`Please fill in required fields: ${missing.join(', ')}`, 'warning')
@@ -520,10 +533,12 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       return
     }
 
-    const priceCheck = validatePrice(String(editPkgPrice).replace(/,/g, ''), 'Retail price')
-    if (!priceCheck.isValid) {
-      if (addNotification) addNotification(priceCheck.error, 'warning')
-      return
+    if (!editPkgPriceOnRequest) {
+      const priceCheck = validatePrice(String(editPkgPrice).replace(/,/g, ''), 'Retail price')
+      if (!priceCheck.isValid) {
+        if (addNotification) addNotification(priceCheck.error, 'warning')
+        return
+      }
     }
 
     const daysCheck = validateInteger(editPkgDays, { min: 1, fieldName: 'Duration (days)' })
@@ -555,7 +570,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       days: parseInt(editPkgDays, 10) || 1,
       nights: parseInt(editPkgNights, 10) || 0,
       currency: editPkgCurrency || 'INR',
-      basePrice: parseFloat((editPkgPrice || '').replace(/,/g, '')) || 0,
+      basePrice: editPkgPriceOnRequest ? 0 : (parseFloat((editPkgPrice || '').replace(/,/g, '')) || 0),
       costPrice: editPkgCostPrice ? parseFloat((editPkgCostPrice || '').replace(/,/g, '')) : (selectedPackage.costPrice != null ? selectedPackage.costPrice : null),
       region: editPkgRegion,
       state: editPkgRegion === 'India' ? editPkgState : '',
@@ -649,12 +664,12 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     e.preventDefault()
     if (addFormTab !== 'terms') return
     if (isAddingPkgRef.current) return
-    if (!pkgName || !pkgDays || !pkgPrice || !pkgDescription || (!bespokeMode && !pkgSlots)) {
+    if (!pkgName || !pkgDays || (!pkgPriceOnRequest && !pkgPrice) || !pkgDescription || (!bespokeMode && !pkgSlots)) {
       if (addNotification) {
         const missing = []
         if (!pkgName) missing.push('Package Name')
         if (!pkgDays) missing.push('Duration')
-        if (!pkgPrice) missing.push('Price')
+        if (!pkgPriceOnRequest && !pkgPrice) missing.push('Price')
         if (!pkgDescription) missing.push('Description')
         if (!bespokeMode && !pkgSlots) missing.push('Total Slots')
         addNotification(`Please fill in required fields: ${missing.join(', ')}`, 'warning')
@@ -662,10 +677,12 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       return
     }
 
-    const priceCheck = validatePrice(String(pkgPrice).replace(/,/g, ''), 'Retail price')
-    if (!priceCheck.isValid) {
-      if (addNotification) addNotification(priceCheck.error, 'warning')
-      return
+    if (!pkgPriceOnRequest) {
+      const priceCheck = validatePrice(String(pkgPrice).replace(/,/g, ''), 'Retail price')
+      if (!priceCheck.isValid) {
+        if (addNotification) addNotification(priceCheck.error, 'warning')
+        return
+      }
     }
 
     const daysCheck = validateInteger(pkgDays, { min: 1, fieldName: 'Duration (days)' })
@@ -697,7 +714,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       days: parseInt(pkgDays, 10) || 1,
       nights: parseInt(pkgNights, 10) || 0,
       currency: pkgCurrency || 'INR',
-      basePrice: parseFloat((pkgPrice || '').replace(/,/g, '')) || 0,
+      basePrice: pkgPriceOnRequest ? 0 : (parseFloat((pkgPrice || '').replace(/,/g, '')) || 0),
       costPrice: pkgCostPrice ? parseFloat((pkgCostPrice || '').replace(/,/g, '')) : null,
       region: pkgRegion,
       state: pkgRegion === 'India' ? pkgState : '',
@@ -720,6 +737,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       categoryIds: pkgCategoryIds
     }
 
+    isAddingPkgRef.current = true
+    setIsAddingPkg(true)
     setPackages([newPkgObj, ...packages])
     setSelectedPackage(newPkgObj)
     setShowAddPackageForm(false)
@@ -788,6 +807,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       }
     } catch (err) {
       console.error('Failed to persist package:', err)
+    } finally {
+      isAddingPkgRef.current = false
+      setIsAddingPkg(false)
     }
 
     if (addNotification) {
@@ -800,6 +822,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgNights('4')
     setPkgCurrency('INR')
     setPkgPrice('3000')
+    setPkgPriceOnRequest(false)
     setPkgCostPrice('')
     setPkgRegion('Asia')
     setPkgWeatherCity('')
@@ -1793,7 +1816,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
         <div
           ref={addPkgModalRef}
           tabIndex={-1}
-          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-pkg-modal-title"
@@ -1870,7 +1893,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 </button>
               </div>
 
-              <div className="space-y-6 overflow-y-auto overflow-x-hidden flex-1 min-h-0 min-w-0 pr-1 pb-2">
+              <div className="space-y-6 overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 pr-1 pb-2" style={{ overflowAnchor: 'auto' }}>
                 {/* Step 1: Basic & Pricing */}
                 {addFormTab === 'basic' && (
                   <div className="space-y-5 min-w-0">
@@ -1959,19 +1982,40 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       />
                     </div>
 
+                    <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2">
+                      <div>
+                        <span className="block text-xs font-semibold text-stone-800">Price on Request</span>
+                        <span className="block text-[10px] text-stone-500">Leave price blank — hides ₹0 on the customer site</span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={pkgPriceOnRequest}
+                          onChange={(e) => {
+                            setPkgPriceOnRequest(e.target.checked)
+                            if (e.target.checked) setPkgPrice('')
+                          }}
+                          className="sr-only peer"
+                          aria-label="Price on Request"
+                        />
+                        <div className="w-9 h-5 bg-stone-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-amber-500/40 rounded-full peer peer-checked:bg-amber-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+                      </label>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                          Base Price ({pkgCurrency}) · Retail <span className="text-rose-500">*</span>
+                          Base Price ({pkgCurrency}) · Retail {!pkgPriceOnRequest && <span className="text-rose-500">*</span>}
                         </label>
                         <input
                           type="number"
-                          required
+                          required={!pkgPriceOnRequest}
+                          disabled={pkgPriceOnRequest}
                           min="1"
-                          placeholder="e.g. 3500"
+                          placeholder={pkgPriceOnRequest ? 'Hidden on site' : 'e.g. 3500'}
                           value={pkgPrice}
                           onChange={(e) => setPkgPrice(e.target.value)}
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                         />
                       </div>
                       <div>
@@ -2610,7 +2654,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           value={pkgSpecialNotes}
                           onChange={(e) => setPkgSpecialNotes(e.target.value)}
                           placeholder="e.g. Yellow fever vaccination is mandatory for travelers visiting Africa."
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y overscroll-contain"
                         />
                       ) : (
                         <div className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-lg text-xs text-stone-700 leading-relaxed min-h-[70px]">
@@ -2660,7 +2704,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           value={pkgTerms}
                           onChange={(e) => setPkgTerms(e.target.value)}
                           placeholder="Enter terms & conditions in markdown format (e.g. CONTRACT: ... or use • for bullets)"
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none font-mono resize-y"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none font-mono resize-y overscroll-contain"
                         />
                       ) : (
                         <div className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-lg text-xs text-stone-700 leading-relaxed min-h-[90px]">
@@ -2719,9 +2763,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     <button
                       key="add-submit-pkg-btn"
                       type="submit"
-                      className="px-5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
+                      disabled={isAddingPkg}
+                      className="px-5 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
                     >
-                      Create Package
+                      {isAddingPkg ? 'Creating...' : 'Create Package'}
                     </button>
                   )}
                 </div>
@@ -2737,7 +2782,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
         <div
           ref={editPkgModalRef}
           tabIndex={-1}
-          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 bg-stone-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-6 overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-pkg-modal-title"
@@ -2816,7 +2861,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                   </button>
                 </div>
 
-                <div className="space-y-6 overflow-y-auto overflow-x-hidden flex-1 min-h-0 min-w-0 pr-1 pb-2">
+                <div className="space-y-6 overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0 min-w-0 pr-1 pb-2" style={{ overflowAnchor: 'auto' }}>
                   {/* Step 1: Basic & Pricing */}
                   {editFormTab === 'basic' && (
                     <div className="space-y-5 min-w-0">
@@ -2902,20 +2947,41 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         />
                       </div>
 
+                      <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2">
+                        <div>
+                          <span className="block text-xs font-semibold text-stone-800">Price on Request</span>
+                          <span className="block text-[10px] text-stone-500">Leave price blank — hides ₹0 on the customer site</span>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editPkgPriceOnRequest}
+                            onChange={(e) => {
+                              setEditPkgPriceOnRequest(e.target.checked)
+                              if (e.target.checked) setEditPkgPrice('')
+                            }}
+                            className="sr-only peer"
+                            aria-label="Price on Request"
+                          />
+                          <div className="w-9 h-5 bg-stone-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-amber-500/40 rounded-full peer peer-checked:bg-amber-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+                        </label>
+                      </div>
+
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                            Base Price ({editPkgCurrency}) · Retail <span className="text-rose-500">*</span>
+                            Base Price ({editPkgCurrency}) · Retail {!editPkgPriceOnRequest && <span className="text-rose-500">*</span>}
                           </label>
                           <input
                             type="number"
-                            required
+                            required={!editPkgPriceOnRequest}
+                            disabled={editPkgPriceOnRequest}
                             min="0"
                             step="any"
-                            placeholder="e.g. 35000"
+                            placeholder={editPkgPriceOnRequest ? 'Hidden on site' : 'e.g. 35000'}
                             value={editPkgPrice}
                             onChange={(e) => setEditPkgPrice(e.target.value)}
-                            className="w-full min-w-0 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                            className="w-full min-w-0 bg-stone-50 border border-stone-200 focus:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           />
                         </div>
                         <div>
@@ -3522,7 +3588,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             value={editPkgSpecialNotes}
                             onChange={(e) => setEditPkgSpecialNotes(e.target.value)}
                             placeholder="e.g. Yellow fever vaccination is mandatory for travelers visiting Africa."
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y"
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none resize-y overscroll-contain"
                           />
                         ) : (
                           <div className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-lg text-xs text-stone-700 leading-relaxed min-h-[70px]">
@@ -3572,7 +3638,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             value={editPkgTerms}
                             onChange={(e) => setEditPkgTerms(e.target.value)}
                             placeholder="Enter terms & conditions in markdown format..."
-                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none font-mono resize-y"
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none font-mono resize-y overscroll-contain"
                           />
                         ) : (
                           <div className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-lg text-xs text-stone-700 leading-relaxed min-h-[90px]">

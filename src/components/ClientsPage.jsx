@@ -10,6 +10,7 @@ import TravellersSelector from './TravellersSelector'
 import { syncChildAges, formatChildAgeLabel, formatChildAgeShort } from '../utils/travellers'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import useIsWideScreen from '../hooks/useIsWideScreen'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 const DEFAULT_AVATAR = DEFAULT_AVATAR_IMAGE
@@ -37,6 +38,7 @@ const formatPhoneDisplay = (phone) => {
 export default function ClientsPage({ clients = [], setClients, bookings = [], initialSelectedClientId = null, onSelectClient = null, onBookForClient = null, user = { role: 'admin' }, addNotification }) {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 250)
+  const isWideScreen = useIsWideScreen(1440)
   const searchInputRef = useRef(null)
   const [selectedClient, setSelectedClient] = useState(() => {
     if (initialSelectedClientId) {
@@ -912,6 +914,28 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                     </div>
                     {clientBookings.length === 0 ? (
                       <p className="text-xs text-stone-400 py-3 italic">No bookings recorded for this client yet.</p>
+                    ) : !isWideScreen ? (
+                      <div className="divide-y divide-stone-100">
+                        {clientBookings.map(bk => (
+                          <article key={bk.id} className="py-3 space-y-1.5 text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-stone-800 truncate">{bk.package}</div>
+                                <div className="font-mono text-[10px] text-stone-500 font-semibold">{bk.id}</div>
+                              </div>
+                              <span className="font-bold text-stone-900 tabular-nums shrink-0">{formatCurrency(bk.amount || 0, bk.currency || 'INR')}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-stone-600 text-[11px]">{bk.date}</span>
+                              <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                bk.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
+                              }`}>
+                                {bk.status}
+                              </span>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs">

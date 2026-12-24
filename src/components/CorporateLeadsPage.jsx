@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { roleHas } from '../utils/permissions'
 import { validateEmail, validatePhone, validateName, validatePrice, validateInteger, validateNumber } from '../utils/validation'
+import useIsWideScreen from '../hooks/useIsWideScreen'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -70,6 +71,7 @@ function fmt(n) {
 }
 
 export default function CorporateLeadsPage({ addNotification, token, user, onConvertToBooking, setActiveTab }) {
+  const isWideScreen = useIsWideScreen(1440)
   const [leads, setLeads] = useState([])
   const [corpPkgs, setCorpPkgs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -428,8 +430,68 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
         <div className="py-16 text-center text-sm text-stone-400">No corporate leads found.</div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-          {/* Table panel */}
-          <div className="xl:col-span-2 overflow-x-auto bg-white border border-stone-200/80 rounded-2xl shadow-sm">
+          {/* Table panel (card layout under 1440px to prevent horizontal scrolling) */}
+          <div className="xl:col-span-2 bg-white border border-stone-200/80 rounded-2xl shadow-sm overflow-hidden">
+            {!isWideScreen ? (
+              <div className="divide-y divide-stone-100">
+                {filtered.map(lead => {
+                  const rowFin = getDisplayFin(lead, corpPkgs)
+                  return (
+                    <article
+                      key={lead.id}
+                      onClick={() => { setSelectedLead(lead); setMessageOpen(false); setEditDraft(null) }}
+                      className={`p-4 space-y-2 text-sm text-stone-700 transition-colors cursor-pointer ${
+                        selectedLead?.id === lead.id ? 'bg-amber-50/50' : 'hover:bg-stone-50/50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-stone-900 truncate">{lead.name}</div>
+                          <div className="text-xs font-medium text-stone-600 truncate">{lead.company_name}</div>
+                        </div>
+                        <span className="text-xs font-bold text-stone-900 tabular-nums shrink-0">{fmt(rowFin.net)}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <a
+                          href={`mailto:${lead.work_email}`}
+                          onClick={e => e.stopPropagation()}
+                          className="text-amber-600 hover:text-amber-500 hover:underline truncate"
+                        >
+                          {lead.work_email}
+                        </a>
+                        <a
+                          href={`tel:${lead.mobile}`}
+                          onClick={e => e.stopPropagation()}
+                          className="text-amber-600 hover:text-amber-500 hover:underline whitespace-nowrap"
+                        >
+                          {lead.mobile}
+                        </a>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        {canWrite ? (
+                          <select
+                            value={lead.status || 'new'}
+                            onChange={(e) => { e.stopPropagation(); updateStatus(lead.id, e.target.value) }}
+                            onClick={e => e.stopPropagation()}
+                            className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer outline-none transition-all ${STATUS_COLORS[lead.status] || STATUS_COLORS.new}`}
+                          >
+                            {STATUS_OPTIONS.map(s => (
+                              <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className={`text-[11px] font-bold px-2 py-1 rounded-lg border ${STATUS_COLORS[lead.status] || STATUS_COLORS.new}`}>
+                            {lead.status ? lead.status.charAt(0).toUpperCase() + lead.status.slice(1) : 'New'}
+                          </span>
+                        )}
+                        <span className="text-xs text-stone-400 whitespace-nowrap">{formatDate(lead.submitted_at)}</span>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="text-[10px] font-bold text-stone-400 uppercase tracking-[0.15em] border-b border-stone-200">
@@ -499,6 +561,8 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
                 })}
               </tbody>
             </table>
+            </div>
+            )}
           </div>
 
           {/* Detail side panel */}

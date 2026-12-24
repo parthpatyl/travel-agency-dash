@@ -7,6 +7,7 @@ import { validatePrice, validateInteger, validateNumber } from '../utils/validat
 import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import CurrencySegmentedControl from './CurrencySegmentedControl'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
+import useIsWideScreen from '../hooks/useIsWideScreen'
 
 const API_URL_DEFAULT = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -35,6 +36,7 @@ function calculateEndDate(startDate, durationDays) {
 
 export default function GroupDeparturesPage({ groupDepartures, setGroupDepartures, packages = [], setPackages, addNotification, user, initialPackageFilter = null, onClearPackageFilter }) {
   const [showForm, setShowForm] = useState(false)
+  const isWideScreen = useIsWideScreen(1440)
   const groupDepModalRef = useModalFocusTrap(showForm)
   const [editing, setEditing] = useState(null)
   const [formTab, setFormTab] = useState('details')
@@ -499,6 +501,70 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
 
       {/* Departures Grid / Table */}
       <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-xs">
+        {!isWideScreen ? (
+          <div className="divide-y divide-stone-100">
+            {filtered.length === 0 ? (
+              <div className="py-12 text-center text-stone-500 text-sm italic">
+                No group departures matching criteria.
+              </div>
+            ) : (
+              filtered.map(dep => {
+                const slots = dep.slots || { booked: 0, total: 20 }
+                const pct = Math.min(100, Math.round((slots.booked / slots.total) * 100)) || 0
+                const linkedPkg = packages.find(p => String(p.id) === String(dep.packageId))
+                const depCurrency = dep.packageCurrency || linkedPkg?.currency || 'INR'
+                return (
+                  <article key={dep.id} className="p-4 space-y-2.5 hover:bg-amber-50/20 transition-colors">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-stone-900 text-sm block leading-snug">{dep.title}</span>
+                        <span className="text-xs text-stone-600 block mt-0.5 truncate">
+                          {dep.packageName || 'Base Package'} · {dep.packageRegion || 'Region'}
+                        </span>
+                      </div>
+                      <span className={`inline-block px-2.5 py-0.5 text-[10px] font-extrabold uppercase rounded-full border shrink-0 ${getStatusBadgeClass(dep.status)}`}>
+                        {dep.status}
+                      </span>
+                    </div>
+                    {dep.itinerary && dep.itinerary.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60">
+                        📅 {dep.itinerary.length} Days Itinerary
+                      </span>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-stone-600 font-medium">
+                        {formatDateDisplay(dep.departureDate)} → {formatDateDisplay(dep.returnDate)}
+                      </span>
+                      <span className={`font-bold tabular-nums ${dep.priceModifier > 0 ? 'text-amber-700' : dep.priceModifier < 0 ? 'text-emerald-700' : 'text-stone-500'}`}>
+                        {dep.priceModifier > 0
+                          ? `+${formatCurrency(dep.priceModifier, depCurrency)}`
+                          : dep.priceModifier < 0
+                            ? formatCurrency(dep.priceModifier, depCurrency)
+                            : formatCurrency(0, depCurrency)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex items-center gap-2.5 min-w-[140px] flex-1 max-w-[200px]">
+                        <div className="flex-1 bg-stone-100 rounded-full h-1.5 overflow-hidden">
+                          <div className="bg-amber-600 h-full rounded-full" style={{ width: `${pct}%` }}></div>
+                        </div>
+                        <span className="text-[11px] font-bold text-stone-600 shrink-0 tabular-nums">
+                          {slots.booked}/{slots.total}
+                        </span>
+                      </div>
+                      {canWrite && (
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => openEdit(dep)} className="py-1 px-3 border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-lg text-xs font-bold transition-all cursor-pointer">Edit</button>
+                          <button onClick={() => setDeleteTarget(dep)} className="py-1 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs font-bold transition-all cursor-pointer">Delete</button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                )
+              })
+            )}
+          </div>
+        ) : (
         <div className="overflow-x-auto -webkit-overflow-scrolling-touch">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -586,6 +652,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {/* Add / Edit Modal */}
