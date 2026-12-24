@@ -11,21 +11,46 @@ import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
-const DEFAULT_PROMO_BANNER = {
-  id: 'default-1',
-  isDefault: true,
-  title: 'Plan a Custom Trip',
-  subtitle: 'Share your destination, dates, and group size to receive a custom itinerary and quote.',
-  imageUrl: '',
-  buttonText: 'Request Custom Quote',
-  linkUrl: 'booking',
-  placement: 'after_highlights',
-  style: 'showcase',
-  badgeText: 'Exclusive Opportunity',
-  startDate: '',
-  endDate: '',
-  isActive: true
+const DEFAULT_PROMO_BANNERS = [
+  {
+    id: 'default-1',
+    isDefault: true,
+    title: 'Plan a Custom Trip',
+    subtitle: 'Share your destination, dates, and group size to receive a custom itinerary and quote.',
+    imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
+    buttonText: 'Request Custom Quote',
+    linkUrl: 'booking',
+    placement: 'after_highlights',
+    style: 'showcase',
+    badgeText: 'Exclusive Opportunity',
+    startDate: '',
+    endDate: '',
+    isActive: true
+  },
+  {
+    id: 'default-2',
+    isDefault: true,
+    title: 'Join a Scheduled Group Departure',
+    subtitle: 'Travel with curated small groups on fixed-date itineraries led by experienced tour directors.',
+    imageUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1200&q=80',
+    buttonText: 'Explore Group Tours',
+    linkUrl: 'group-tours',
+    placement: 'after_packages',
+    style: 'showcase',
+    badgeText: 'Group Journeys',
+    startDate: '',
+    endDate: '',
+    isActive: true
+  }
+]
+
+const ensureDefaultBanners = (offers) => {
+  const list = Array.isArray(offers) ? offers.filter(Boolean) : []
+  const missing = DEFAULT_PROMO_BANNERS.filter(def => !list.some(o => o.id === def.id))
+  return missing.length > 0 ? [...missing, ...list] : list
 }
+
+const isDefaultBannerRecord = (offer) => Boolean(offer && (offer.isDefault || offer.id === 'default-1' || offer.id === 'default-2'))
 
 export default function SettingsPage({
   settings = {},
@@ -273,7 +298,7 @@ export default function SettingsPage({
       if (addNotification) addNotification('You do not have permission to modify settings', 'error')
       return
     }
-    const isDefaultBanner = Boolean(offerForm.isDefault || editingOfferId === 'default-1')
+    const isDefaultBanner = Boolean(offerForm.isDefault || editingOfferId === 'default-1' || editingOfferId === 'default-2')
     if (!offerForm.title || !offerForm.subtitle || (!isDefaultBanner && !offerForm.imageUrl)) {
       if (addNotification) {
         addNotification(
@@ -283,10 +308,7 @@ export default function SettingsPage({
       }
       return
     }
-    const baseOffers = settings.specialOffers ?? []
-    const currentOffers = baseOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
-      ? baseOffers
-      : [DEFAULT_PROMO_BANNER, ...baseOffers]
+    const currentOffers = ensureDefaultBanners(settings.specialOffers)
     if (offerForm.startDate && offerForm.endDate && offerForm.startDate > offerForm.endDate) {
       if (addNotification) addNotification('End Date must be on or after Start Date', 'warning')
       return
@@ -346,12 +368,7 @@ export default function SettingsPage({
       if (addNotification) addNotification('You do not have permission to modify settings', 'error')
       return
     }
-    const baseOffers = settings.specialOffers ?? []
-    const currentOffers = [
-      ...(baseOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
-        ? baseOffers
-        : [DEFAULT_PROMO_BANNER, ...baseOffers])
-    ]
+    const currentOffers = [...ensureDefaultBanners(settings.specialOffers)]
     const targetIdx = currentOffers.findIndex(o => o.id === id)
     if (targetIdx === -1) return
     const slot = currentOffers[targetIdx].placement || 'after_highlights'
@@ -373,10 +390,7 @@ export default function SettingsPage({
       if (addNotification) addNotification('You do not have permission to modify settings', 'error')
       return
     }
-    const baseOffers = settings.specialOffers ?? []
-    const currentOffers = baseOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
-      ? baseOffers
-      : [DEFAULT_PROMO_BANNER, ...baseOffers]
+    const currentOffers = ensureDefaultBanners(settings.specialOffers)
     const updatedOffers = currentOffers.map(o =>
       o.id === id ? { ...o, isActive: o.isActive === false } : o
     )
@@ -387,7 +401,7 @@ export default function SettingsPage({
     if (!canWriteSettings) return
     const currentOffers = settings.specialOffers ?? []
     const target = currentOffers.find(o => o.id === id)
-    if (target && (target.isDefault || target.id === 'default-1')) {
+    if (isDefaultBannerRecord(target)) {
       if (addNotification) addNotification('Default banner cannot be deleted. You can edit or hide it instead.', 'warning')
       return
     }
@@ -1731,10 +1745,7 @@ export default function SettingsPage({
 
             {/* Slot Filter Tabs */}
             {(() => {
-              const rawOffers = settings.specialOffers || []
-              const allOffers = rawOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
-                ? rawOffers
-                : [DEFAULT_PROMO_BANNER, ...rawOffers]
+              const allOffers = ensureDefaultBanners(settings.specialOffers)
               const slot1Count = allOffers.filter(o => (o.placement || 'after_highlights') === 'after_highlights').length
               const slot2Count = allOffers.filter(o => o.placement === 'after_packages').length
               const now = new Date()
@@ -1791,7 +1802,7 @@ export default function SettingsPage({
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <h4 className="text-xs font-bold text-stone-900 truncate">{offer.title}</h4>
-                                {(offer.isDefault || offer.id === 'default-1') && (
+                                {isDefaultBannerRecord(offer) && (
                                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200/80">
                                     Default
                                   </span>
@@ -1875,7 +1886,7 @@ export default function SettingsPage({
                             >
                               Edit
                             </button>
-                            {!(offer.isDefault || offer.id === 'default-1') && (
+                            {!isDefaultBannerRecord(offer) && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteOffer(offer.id)}
