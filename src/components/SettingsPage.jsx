@@ -263,29 +263,36 @@ export default function SettingsPage({
     }
   }
 
-  const handleOfferImgUpload = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const uploadImageFile = async (file, label = 'image') => {
+    if (!file) return null
     if (file.size > 5 * 1024 * 1024) {
       if (addNotification) addNotification('File size exceeds the 5MB limit!', 'warning')
-      return
+      return null
     }
     const formData = new FormData()
     formData.append('image', file)
+    if (addNotification) addNotification(`Uploading ${label}...`, 'info')
+    const authToken = localStorage.getItem('kraft_token')
+    const response = await fetch(`${API_URL}/api/upload`, {
+      headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {},
+      method: 'POST',
+      body: formData
+    })
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}))
+      throw new Error(errData.error || `Failed to upload ${label}`)
+    }
+    const data = await response.json()
+    return data.imageUrl
+  }
+
+  const handleOfferImgUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
     try {
-      if (addNotification) addNotification('Uploading offer image...', 'info')
-      const token = localStorage.getItem('kraft_token')
-      const response = await fetch(`${API_URL}/api/upload`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-        method: 'POST',
-        body: formData
-      })
-      if (!response.ok) {
-        const errData = await response.json()
-        throw new Error(errData.error || 'Failed to upload image')
-      }
-      const data = await response.json()
-      setOfferForm(prev => ({ ...prev, imageUrl: data.imageUrl }))
+      const imageUrl = await uploadImageFile(file, 'offer image')
+      if (!imageUrl) return
+      setOfferForm(prev => ({ ...prev, imageUrl }))
       if (addNotification) addNotification('Offer image uploaded successfully!', 'success')
     } catch (err) {
       if (addNotification) addNotification(err.message || 'Offer image upload failed', 'error')
@@ -524,16 +531,55 @@ export default function SettingsPage({
   const [reviewFilter, setReviewFilter] = useState('All')
   const [editingReview, setEditingReview] = useState(null)
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
+  const [reviewPkgSearch, setReviewPkgSearch] = useState('')
+  const [isReviewPkgDropdownOpen, setIsReviewPkgDropdownOpen] = useState(false)
+  const [isCustomReviewPkg, setIsCustomReviewPkg] = useState(false)
   const [reviewForm, setReviewForm] = useState({
     name: '',
     location: '',
     avatar: '',
+    images: [],
     rating: 5,
     text: '',
     package: '',
     role: 'Customer',
     status: 'approved'
   })
+
+  const handleReviewAvatarUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const imageUrl = await uploadImageFile(file, 'guest avatar')
+      if (!imageUrl) return
+      setReviewForm(prev => ({ ...prev, avatar: imageUrl }))
+      if (addNotification) addNotification('Guest avatar uploaded!', 'success')
+    } catch (err) {
+      if (addNotification) addNotification(err.message, 'error')
+    } finally {
+      e.target.value = ''
+    }
+  }
+
+  const handleReviewGalleryUpload = async (e) => {
+    const files = Array.from(e.target.files || [])
+    if (files.length === 0) return
+    try {
+      const uploadedUrls = []
+      for (const file of files) {
+        const imageUrl = await uploadImageFile(file, 'trip photo')
+        if (imageUrl) uploadedUrls.push(imageUrl)
+      }
+      if (uploadedUrls.length > 0) {
+        setReviewForm(prev => ({ ...prev, images: [...(prev.images || []), ...uploadedUrls] }))
+        if (addNotification) addNotification(`Uploaded ${uploadedUrls.length} trip photo${uploadedUrls.length > 1 ? 's' : ''}!`, 'success')
+      }
+    } catch (err) {
+      if (addNotification) addNotification(err.message, 'error')
+    } finally {
+      e.target.value = ''
+    }
+  }
 
   const toggleReviewStatus = (t) => {
     if (!setTestimonials) return
@@ -571,21 +617,24 @@ export default function SettingsPage({
       return
     }
     if (editingReview) {
-      const updated = testimonials.map(item => item.id === editingReview.id ? { ...item, ...reviewForm } : item)
+      const updated = testimonials.map(item => item.id === editingReview.id ? { ...item, ...reviewForm, images: reviewForm.images || [] } : item)
       setTestimonials(updated)
       if (addNotification) addNotification(`Review from "${reviewForm.name}" updated`, 'success')
     } else {
       const newReview = {
         id: Date.now().toString(),
         ...reviewForm,
-        images: []
+        images: reviewForm.images || []
       }
       setTestimonials([newReview, ...testimonials])
       if (addNotification) addNotification(`Review from "${reviewForm.name}" added`, 'success')
     }
     setIsReviewModalOpen(false)
     setEditingReview(null)
-    setReviewForm({ name: '', location: '', avatar: '', rating: 5, text: '', package: '', role: 'Customer', status: 'approved' })
+    setReviewPkgSearch('')
+    setIsReviewPkgDropdownOpen(false)
+    setIsCustomReviewPkg(false)
+    setReviewForm({ name: '', location: '', avatar: '', images: [], rating: 5, text: '', package: '', role: 'Customer', status: 'approved' })
   }
 
   // ─────────────────────────────────────────────
@@ -2175,7 +2224,10 @@ export default function SettingsPage({
                   type="button"
                   onClick={() => {
                     setEditingReview(null)
-                    setReviewForm({ name: '', location: '', avatar: '', rating: 5, text: '', package: '', role: 'Customer', status: 'approved' })
+                    setReviewPkgSearch('')
+                    setIsReviewPkgDropdownOpen(false)
+                    setIsCustomReviewPkg(false)
+                    setReviewForm({ name: '', location: '', avatar: '', images: [], rating: 5, text: '', package: '', role: 'Customer', status: 'approved' })
                     setIsReviewModalOpen(true)
                   }}
                   className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer transition-all"
@@ -2251,14 +2303,20 @@ export default function SettingsPage({
                         <button
                           type="button"
                           onClick={() => {
+                            const existingPkg = t.package || ''
+                            const matchesCatalog = !existingPkg || packages.some(p => p.name === existingPkg)
                             setEditingReview(t)
+                            setReviewPkgSearch(existingPkg)
+                            setIsReviewPkgDropdownOpen(false)
+                            setIsCustomReviewPkg(Boolean(existingPkg && !matchesCatalog))
                             setReviewForm({
                               name: t.name || '',
                               location: t.location || '',
                               avatar: t.avatar || '',
+                              images: Array.isArray(t.images) ? t.images : [],
                               rating: t.rating || 5,
                               text: t.text || '',
-                              package: t.package || '',
+                              package: existingPkg,
                               role: t.role || 'Customer',
                               status: t.status || 'approved'
                             })
@@ -2288,12 +2346,16 @@ export default function SettingsPage({
           {/* Add / Edit Review Modal */}
           {isReviewModalOpen && (
             <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-              <div className="bg-white border border-stone-200 rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-4">
+              <div className="bg-white border border-stone-200 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                  <h3 className="font-bold text-stone-900 text-sm">
-                    {editingReview ? 'Edit Guest Review' : 'Add Genuine Guest Review'}
-                  </h3>
+                  <div>
+                    <h3 className="font-bold text-stone-900 text-sm">
+                      {editingReview ? 'Edit Guest Review' : 'Add Genuine Guest Review'}
+                    </h3>
+                    <p className="text-[11px] text-stone-400">Add guest avatar, trip photos, package link, and verified rating.</p>
+                  </div>
                   <button
+                    type="button"
                     onClick={() => setIsReviewModalOpen(false)}
                     className="text-stone-400 hover:text-stone-700 cursor-pointer"
                   >
@@ -2301,7 +2363,75 @@ export default function SettingsPage({
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveReviewModal} className="space-y-3">
+                <form onSubmit={handleSaveReviewModal} className="space-y-4">
+                  {/* Guest Avatar & Trip Gallery Uploads */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-full bg-stone-200/70 border border-stone-200 overflow-hidden shrink-0 flex items-center justify-center relative group">
+                        {reviewForm.avatar ? (
+                          <>
+                            <OptimizedImage
+                              src={reviewForm.avatar}
+                              alt="Guest Avatar"
+                              width={160}
+                              sizes="48px"
+                              loading="eager"
+                              className="w-full h-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setReviewForm(prev => ({ ...prev, avatar: '' }))}
+                              title="Remove avatar"
+                              className="absolute inset-0 bg-stone-900/50 text-white text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer flex items-center justify-center"
+                            >
+                              ×
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[10px] font-bold text-stone-400 uppercase">Photo</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[11px] font-bold text-stone-700 mb-1">Guest Avatar</span>
+                        <label className="inline-flex items-center px-3 py-1.5 bg-white hover:bg-stone-100 text-stone-700 text-[11px] font-semibold rounded-lg border border-stone-300 cursor-pointer transition-colors">
+                          {reviewForm.avatar ? 'Change Avatar' : 'Upload Avatar'}
+                          <input type="file" accept="image/*" onChange={handleReviewAvatarUpload} className="hidden" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-stone-700">
+                          Trip Gallery Photos ({(reviewForm.images || []).length})
+                        </span>
+                        <label className="inline-flex items-center px-3 py-1 bg-white hover:bg-stone-100 text-stone-700 text-[11px] font-semibold rounded-lg border border-stone-300 cursor-pointer transition-colors">
+                          + Add Photos
+                          <input type="file" accept="image/*" multiple onChange={handleReviewGalleryUpload} className="hidden" />
+                        </label>
+                      </div>
+                      {(reviewForm.images || []).length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {reviewForm.images.map((url, idx) => (
+                            <div key={idx} className="relative group w-10 h-10 rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+                              <OptimizedImage src={url} alt={`Trip photo ${idx + 1}`} width={160} sizes="40px" loading="eager" className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => setReviewForm(prev => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) }))}
+                                title="Remove photo"
+                                className="absolute inset-0 bg-stone-900/55 text-white text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer flex items-center justify-center"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-stone-400">Optional trip photos (max 5MB each)</p>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-stone-600 mb-1">Reviewer Name *</label>
@@ -2326,34 +2456,138 @@ export default function SettingsPage({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-stone-600 mb-1">Package / Tour Name</label>
-                      <input
-                        type="text"
-                        value={reviewForm.package}
-                        onChange={(e) => setReviewForm({ ...reviewForm, package: e.target.value })}
-                        placeholder="e.g. Swiss Alps Odyssey"
-                        className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg"
-                      />
+                    {/* Searchable Package Dropdown + Custom Trip Option */}
+                    <div className="relative">
+                      <label className="block text-[11px] font-bold text-stone-600 mb-1">Package / Tour</label>
+                      {!isCustomReviewPkg ? (
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={reviewPkgSearch}
+                            onFocus={() => setIsReviewPkgDropdownOpen(true)}
+                            onChange={(e) => {
+                              setReviewPkgSearch(e.target.value)
+                              setIsReviewPkgDropdownOpen(true)
+                              if (!e.target.value) {
+                                setReviewForm(prev => ({ ...prev, package: '' }))
+                              }
+                            }}
+                            placeholder="Search packages or pick custom..."
+                            aria-label="Search packages"
+                            className="w-full px-3 py-1.5 pr-7 text-xs bg-stone-50 border border-stone-200 rounded-lg"
+                          />
+                          {reviewForm.package && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewPkgSearch('')
+                                setReviewForm(prev => ({ ...prev, package: '' }))
+                              }}
+                              aria-label="Clear selected package"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          )}
+                          {isReviewPkgDropdownOpen && (
+                            <div className="absolute left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white border border-stone-200 rounded-xl shadow-lg z-30 py-1">
+                              {packages
+                                .filter(p => {
+                                  const q = reviewPkgSearch.trim().toLowerCase()
+                                  if (!q) return true
+                                  return (p.name || '').toLowerCase().includes(q) || (p.region || '').toLowerCase().includes(q)
+                                })
+                                .map(p => (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setReviewForm(prev => ({ ...prev, package: p.name }))
+                                      setReviewPkgSearch(p.name)
+                                      setIsReviewPkgDropdownOpen(false)
+                                    }}
+                                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer ${
+                                      reviewForm.package === p.name ? 'bg-amber-50 font-semibold text-amber-900' : 'text-stone-700'
+                                    }`}
+                                  >
+                                    <span className="truncate">{p.name}</span>
+                                    {p.region && <span className="text-[10px] text-stone-400 shrink-0">{p.region}</span>}
+                                  </button>
+                                ))}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsCustomReviewPkg(true)
+                                  setIsReviewPkgDropdownOpen(false)
+                                  setReviewForm(prev => ({
+                                    ...prev,
+                                    package: reviewPkgSearch.trim() || prev.package
+                                  }))
+                                }}
+                                className="w-full text-left px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50 border-t border-stone-100 cursor-pointer"
+                              >
+                                + Custom / Other Trip{reviewPkgSearch.trim() ? `: "${reviewPkgSearch.trim()}"` : ''}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={reviewForm.package}
+                            onChange={(e) => setReviewForm({ ...reviewForm, package: e.target.value })}
+                            placeholder="Enter custom trip name..."
+                            className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsCustomReviewPkg(false)
+                              setReviewPkgSearch(reviewForm.package || '')
+                              setIsReviewPkgDropdownOpen(true)
+                            }}
+                            className="px-2 py-1.5 text-[11px] font-medium text-stone-600 hover:bg-stone-100 border border-stone-200 rounded-lg shrink-0 cursor-pointer"
+                          >
+                            List
+                          </button>
+                        </div>
+                      )}
                     </div>
+
+                    {/* Segmented 1-5 Pill Rating Selector */}
                     <div>
-                      <label className="block text-[11px] font-bold text-stone-600 mb-1">Rating (1-5)</label>
-                      <select
-                        value={reviewForm.rating}
-                        onChange={(e) => setReviewForm({ ...reviewForm, rating: parseInt(e.target.value) })}
-                        className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg"
-                      >
-                        {[5, 4, 3, 2, 1].map(r => (
-                          <option key={r} value={r}>{r} Stars {'★'.repeat(r)}</option>
-                        ))}
-                      </select>
+                      <label className="block text-[11px] font-bold text-stone-600 mb-1">Rating (1–5)</label>
+                      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Rating">
+                        {[1, 2, 3, 4, 5].map(r => {
+                          const isSelected = reviewForm.rating === r
+                          return (
+                            <button
+                              key={r}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              aria-label={`${r} Star${r > 1 ? 's' : ''}`}
+                              onClick={() => setReviewForm({ ...reviewForm, rating: r })}
+                              className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                                isSelected
+                                  ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                                  : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-amber-300 hover:bg-amber-50/50'
+                              }`}
+                            >
+                              <span>★</span>
+                              <span>{r}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">Review Quote *</label>
                     <textarea
-                      rows={4}
+                      rows={3}
                       value={reviewForm.text}
                       onChange={(e) => setReviewForm({ ...reviewForm, text: e.target.value })}
                       placeholder="Write the guest story or review here..."
