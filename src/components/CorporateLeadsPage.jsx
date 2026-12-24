@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { roleHas } from '../utils/permissions'
 import { validateEmail, validatePhone, validateName, validatePrice, validateInteger, validateNumber } from '../utils/validation'
 import useIsWideScreen from '../hooks/useIsWideScreen'
@@ -784,8 +785,8 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
         </div>
       )}
 
-      {/* Delete confirmation modal */}
-      {showAddLead && (
+      {/* Add lead modal */}
+      {showAddLead && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-100 pb-3">
@@ -864,10 +865,11 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {deleteTarget && (
+      {deleteTarget && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
             <h3 className="text-sm font-bold text-stone-900 mb-2">Delete Lead</h3>
@@ -889,7 +891,8 @@ export default function CorporateLeadsPage({ addNotification, token, user, onCon
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

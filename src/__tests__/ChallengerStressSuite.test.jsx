@@ -49,7 +49,7 @@ describe('Empirical Challenger Stress Suite: Milestone 3', () => {
         />
       );
 
-      const searchInput = screen.getByPlaceholderText(/Search Client, PNR, or Package/i);
+      const searchInput = screen.getByPlaceholderText(/Search Client, Ref, or Package/i);
       
       const adversarialQueries = [
         '',

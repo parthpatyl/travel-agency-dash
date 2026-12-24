@@ -1017,7 +1017,7 @@ export default function BookingsPage({
                 ref={searchInputRef}
                 type="text"
                 aria-label="Search bookings"
-                placeholder="Search Client, PNR, or Package... (⌘K / Esc to close)"
+                placeholder="Search Client, Ref, or Package..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg py-2 pl-9 pr-3 text-xs sm:text-sm text-stone-800 placeholder-stone-500 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all"

@@ -1083,8 +1083,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                 >
                   <div>
                     {/* Header: base price, region tag and High Demand badge */}
-                    <div className="flex justify-between items-center mb-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span className="px-2 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-stone-100 text-stone-600 border border-stone-200">
                           {pkg.region}
                         </span>
@@ -1124,7 +1124,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           {isHighDemand ? '🔥 High Demand' : '+ High Demand'}
                         </button>
                       </div>
-                      <div className="flex items-center gap-1.5 text-stone-400 bg-stone-50 px-2 py-1 rounded border border-stone-100/60">
+                      <div className="flex flex-wrap items-center gap-1.5 text-stone-400 bg-stone-50 px-2 py-1 rounded border border-stone-100/60 max-w-full shrink-0">
                         <span className="text-xs font-bold text-stone-800 mr-0.5">{formatCurrency(pkg.basePrice, pkg.currency)}</span>
                         {pkg.costPrice > 0 && (
                           <span className="text-[9px] text-emerald-600 font-bold ml-0.5">
@@ -1398,19 +1398,19 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
         <div className="lg:col-span-1">
           {selectedPackage ? (
             <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-sm space-y-6 animate-in fade-in duration-200 sticky top-24">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-sm font-bold text-stone-900 tracking-tight">{selectedPackage.name}</h3>
+              <div className="flex flex-col gap-2.5 min-w-0">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-stone-900 tracking-tight break-words">{selectedPackage.name}</h3>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <span className="text-[11px] font-extrabold text-stone-800">{formatCurrency(selectedPackage.basePrice, selectedPackage.currency)}</span>
                     <span className="text-[10px] text-stone-400 font-semibold">· {selectedPackage.duration} Plan</span>
                     {selectedPackage.isBespoke && (
                       <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200/60">Bespoke</span>
                     )}
-                    <span className="text-[10px] text-stone-500 font-bold ml-auto">{selectedPackage.id}</span>
+                    <span className="text-[10px] text-stone-500 font-bold ml-auto truncate max-w-full">{selectedPackage.id}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {canWritePackage && (
                     <button
                       type="button"

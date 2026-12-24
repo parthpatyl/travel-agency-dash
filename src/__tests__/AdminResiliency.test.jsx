@@ -94,7 +94,7 @@ describe('Admin Dashboard Resiliency and Integrity Tests', () => {
         />
       );
 
-      const searchInput = screen.getByPlaceholderText(/Search Client, PNR, or Package/i);
+      const searchInput = screen.getByPlaceholderText(/Search Client, Ref, or Package/i);
       expect(() => {
         fireEvent.change(searchInput, { target: { value: 'Priya' } });
       }).not.toThrow();
