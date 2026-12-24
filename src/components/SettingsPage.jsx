@@ -11,6 +11,22 @@ import OptimizedImage from './OptimizedImage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
+const DEFAULT_PROMO_BANNER = {
+  id: 'default-1',
+  isDefault: true,
+  title: 'Plan a Custom Trip',
+  subtitle: 'Share your destination, dates, and group size to receive a custom itinerary and quote.',
+  imageUrl: '',
+  buttonText: 'Request Custom Quote',
+  linkUrl: 'booking',
+  placement: 'after_highlights',
+  style: 'showcase',
+  badgeText: 'Exclusive Opportunity',
+  startDate: '',
+  endDate: '',
+  isActive: true
+}
+
 export default function SettingsPage({
   settings = {},
   setSettings,
@@ -257,17 +273,27 @@ export default function SettingsPage({
       if (addNotification) addNotification('You do not have permission to modify settings', 'error')
       return
     }
-    if (!offerForm.title || !offerForm.subtitle || !offerForm.imageUrl) {
-      if (addNotification) addNotification('Please fill in title, subtitle, and image link', 'warning')
+    const isDefaultBanner = Boolean(offerForm.isDefault || editingOfferId === 'default-1')
+    if (!offerForm.title || !offerForm.subtitle || (!isDefaultBanner && !offerForm.imageUrl)) {
+      if (addNotification) {
+        addNotification(
+          isDefaultBanner ? 'Please fill in title and subtitle' : 'Please fill in title, subtitle, and image link',
+          'warning'
+        )
+      }
       return
     }
-    const currentOffers = settings.specialOffers ?? []
+    const baseOffers = settings.specialOffers ?? []
+    const currentOffers = baseOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
+      ? baseOffers
+      : [DEFAULT_PROMO_BANNER, ...baseOffers]
     if (offerForm.startDate && offerForm.endDate && offerForm.startDate > offerForm.endDate) {
       if (addNotification) addNotification('End Date must be on or after Start Date', 'warning')
       return
     }
     const payload = {
       ...offerForm,
+      ...(isDefaultBanner ? { isDefault: true } : {}),
       linkUrl: offerForm.linkUrl || offerForm.targetPage || 'destinations',
       buttonText: offerForm.buttonText || 'Explore Offer',
       placement: offerForm.placement || 'after_highlights',
@@ -320,7 +346,12 @@ export default function SettingsPage({
       if (addNotification) addNotification('You do not have permission to modify settings', 'error')
       return
     }
-    const currentOffers = [...(settings.specialOffers ?? [])]
+    const baseOffers = settings.specialOffers ?? []
+    const currentOffers = [
+      ...(baseOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
+        ? baseOffers
+        : [DEFAULT_PROMO_BANNER, ...baseOffers])
+    ]
     const targetIdx = currentOffers.findIndex(o => o.id === id)
     if (targetIdx === -1) return
     const slot = currentOffers[targetIdx].placement || 'after_highlights'
@@ -342,7 +373,10 @@ export default function SettingsPage({
       if (addNotification) addNotification('You do not have permission to modify settings', 'error')
       return
     }
-    const currentOffers = settings.specialOffers ?? []
+    const baseOffers = settings.specialOffers ?? []
+    const currentOffers = baseOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
+      ? baseOffers
+      : [DEFAULT_PROMO_BANNER, ...baseOffers]
     const updatedOffers = currentOffers.map(o =>
       o.id === id ? { ...o, isActive: o.isActive === false } : o
     )
@@ -352,6 +386,11 @@ export default function SettingsPage({
   const handleDeleteOffer = (id) => {
     if (!canWriteSettings) return
     const currentOffers = settings.specialOffers ?? []
+    const target = currentOffers.find(o => o.id === id)
+    if (target && (target.isDefault || target.id === 'default-1')) {
+      if (addNotification) addNotification('Default banner cannot be deleted. You can edit or hide it instead.', 'warning')
+      return
+    }
     setSettings({ ...settings, specialOffers: currentOffers.filter(o => o.id !== id) })
     if (addNotification) addNotification('Special offer removed', 'info')
   }
@@ -1692,7 +1731,10 @@ export default function SettingsPage({
 
             {/* Slot Filter Tabs */}
             {(() => {
-              const allOffers = settings.specialOffers || []
+              const rawOffers = settings.specialOffers || []
+              const allOffers = rawOffers.some(o => o && (o.isDefault || o.id === 'default-1'))
+                ? rawOffers
+                : [DEFAULT_PROMO_BANNER, ...rawOffers]
               const slot1Count = allOffers.filter(o => (o.placement || 'after_highlights') === 'after_highlights').length
               const slot2Count = allOffers.filter(o => o.placement === 'after_packages').length
               const now = new Date()
@@ -1749,6 +1791,11 @@ export default function SettingsPage({
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <h4 className="text-xs font-bold text-stone-900 truncate">{offer.title}</h4>
+                                {(offer.isDefault || offer.id === 'default-1') && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200/80">
+                                    Default
+                                  </span>
+                                )}
                                 <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
                                   slotKey === 'after_packages'
                                     ? 'text-sky-700 bg-sky-50 border-sky-200/70'
@@ -1828,13 +1875,15 @@ export default function SettingsPage({
                             >
                               Edit
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteOffer(offer.id)}
-                              className="px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                            {!(offer.isDefault || offer.id === 'default-1') && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteOffer(offer.id)}
+                                className="px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </div>
                       )
