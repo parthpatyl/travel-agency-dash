@@ -21,27 +21,33 @@ const WhatsAppIcon = ({ className }) => (
   </svg>
 )
 
-const STATUS_ORDER = ['logged', 'reviewing', 'proposing', 'finalized', 'converted']
+const STATUS_ORDER = ['logged', 'contacted', 'proposing', 'follow_up', 'finalized', 'converted']
 
-const STATUS_OPTIONS = ['logged', 'reviewing', 'proposing', 'finalized', 'converted']
+const STATUS_OPTIONS = ['logged', 'contacted', 'reviewing', 'proposing', 'follow_up', 'finalized', 'converted', 'lost']
 
 const STATUS_LABELS = {
   logged: 'Logged',
+  contacted: 'Contacted',
   reviewing: 'Reviewing',
   proposing: 'Proposing',
+  follow_up: 'Follow-up Scheduled',
   finalized: 'Finalized',
   converted: 'Converted to Booking',
+  lost: 'Lost / Closed',
 }
 
 const STATUS_COLORS = {
   logged: 'bg-blue-50 text-blue-700 border-blue-200',
+  contacted: 'bg-sky-50 text-sky-700 border-sky-200',
   reviewing: 'bg-amber-50 text-amber-700 border-amber-200',
   proposing: 'bg-purple-50 text-purple-700 border-purple-200',
+  follow_up: 'bg-orange-50 text-orange-700 border-orange-200',
   finalized: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   converted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  lost: 'bg-stone-100 text-stone-600 border-stone-200',
 }
 
-export default function EnquiriesPage({ API_URL, authHeaders, addNotification, onSelectEnquiry, clients = [], setClients, packages = [], user = { role: 'admin' } }) {
+export default function EnquiriesPage({ API_URL, authHeaders, addNotification, onSelectEnquiry, onEnquiryConverted, clients = [], setClients, packages = [], user = { role: 'admin' } }) {
   const canDelete = roleHas(user?.role, 'delete:bookings')
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
@@ -177,7 +183,8 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
         setEnquiries((prev) =>
           prev.map((e) => (e.id === id ? { ...e, status: 'converted' } : e))
         )
-        if (addNotification) addNotification(`Enquiry ${id} pushed to Bookings as Booking #${json.booking?.id || ''}!`, 'success')
+        if (onEnquiryConverted) onEnquiryConverted(json.data?.booking || json.booking || null)
+        if (addNotification) addNotification(`Enquiry ${id} pushed to Bookings as Booking #${json.data?.booking?.id || json.booking?.id || ''}!`, 'success')
       } else {
         if (addNotification) addNotification(json.message || 'Failed to convert enquiry to booking', 'error')
       }

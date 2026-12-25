@@ -2278,6 +2278,7 @@ function App() {
                 setSelectedEnquiryIdForModal(id)
                 window.history.pushState({ tab: 'enquiries', enquiryId: id }, '', `/enquiries/${id}`)
               }}
+              onEnquiryConverted={() => { fetchFreshData() }}
             />
           )}
 
