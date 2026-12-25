@@ -102,6 +102,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
     notes: '',
     termsAndConditions: ''
   })
+  const [dateRanges, setDateRanges] = useState([{ departureDate: '', returnDate: '', slotsTotal: '' }])
 
   const handleAddItineraryDay = (e) => {
     if (e) e.preventDefault()
@@ -199,6 +200,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
     })
     setFormTab('details')
     setEditing(null)
+    setDateRanges([{ departureDate: '', returnDate: '', slotsTotal: '' }])
     setEditingItineraryDayIdx(null)
     setItineraryDayNum(((initialItinerary.length || 0) + 1).toString())
     setItineraryDayTitle('')
@@ -243,6 +245,7 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
     })
     setFormTab('details')
     setEditing(dep)
+    setDateRanges([])
     setPkgMode('existing')
     setEditingItineraryDayIdx(null)
     setItineraryDayNum(((currentItinerary.length || 0) + 1).toString())
@@ -302,9 +305,18 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
       if (addNotification) addNotification('Departure title is required', 'warning')
       return
     }
-    if (!form.departureDate || !form.returnDate) {
-      if (addNotification) addNotification('Departure and return dates are required', 'warning')
-      return
+    const validExtraRanges = (dateRanges || []).filter(r => r.departureDate && r.returnDate)
+    if (editing) {
+      if (!form.departureDate || !form.returnDate) {
+        if (addNotification) addNotification('Departure and return dates are required', 'warning')
+        return
+      }
+    } else {
+      const hasPrimary = form.departureDate && form.returnDate
+      if (!hasPrimary && validExtraRanges.length === 0) {
+        if (addNotification) addNotification('Departure and return dates are required', 'warning')
+        return
+      }
     }
 
     const totalSlotsCheck = validateInteger(form.slotsTotal, { min: 1, fieldName: 'Total seats' })
@@ -377,15 +389,45 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
     }
 
     if (editing) {
-      if (setGroupDepartures) await setGroupDepartures(groupDepartures.map(g => String(g.id) === String(editing.id) ? { ...g, ...payload, id: editing.id } : g))
-      if (addNotification) addNotification(`Group departure "${form.title}" updated`, 'success')
-    } else {
-      const newDep = {
-        id: `temp-group-${Date.now()}`,
-        ...payload
+      let nextList = groupDepartures.map(g => String(g.id) === String(editing.id) ? { ...g, ...payload, id: editing.id } : g)
+      if (validExtraRanges.length > 0) {
+        const extraDeps = validExtraRanges.map((r, idx) => ({
+          ...payload,
+          id: `temp-group-${Date.now()}-${idx}`,
+          departureDate: r.departureDate,
+          returnDate: r.returnDate,
+          slots: { booked: 0, total: parseInt(r.slotsTotal, 10) || payload.slotsTotal },
+          slotsTotal: parseInt(r.slotsTotal, 10) || payload.slotsTotal,
+          slotsBooked: 0,
+        }))
+        nextList = [...nextList, ...extraDeps]
       }
-      if (setGroupDepartures) await setGroupDepartures([...groupDepartures, newDep])
-      if (addNotification) addNotification(`Group departure "${form.title}" created`, 'success')
+      if (setGroupDepartures) await setGroupDepartures(nextList)
+      if (addNotification) addNotification(
+        validExtraRanges.length > 0
+          ? `Updated "${form.title}" and added ${validExtraRanges.length} new departure date(s)`
+          : `Group departure "${form.title}" updated`,
+        'success'
+      )
+    } else {
+      const rangesToCreate = validExtraRanges.length > 0
+        ? validExtraRanges
+        : [{ departureDate: form.departureDate, returnDate: form.returnDate, slotsTotal: form.slotsTotal }]
+      const newDeps = rangesToCreate.map((r, idx) => ({
+        id: `temp-group-${Date.now()}-${idx}`,
+        ...payload,
+        departureDate: r.departureDate,
+        returnDate: r.returnDate,
+        slots: { booked: parseInt(form.slotsBooked) || 0, total: parseInt(r.slotsTotal, 10) || payload.slotsTotal },
+        slotsTotal: parseInt(r.slotsTotal, 10) || payload.slotsTotal,
+      }))
+      if (setGroupDepartures) await setGroupDepartures([...groupDepartures, ...newDeps])
+      if (addNotification) addNotification(
+        newDeps.length > 1
+          ? `Created ${newDeps.length} departure dates for "${form.title}"`
+          : `Group departure "${form.title}" created`,
+        'success'
+      )
     }
     setShowForm(false)
     setEditing(null)
@@ -673,26 +715,21 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                 <p className="text-[11px] sm:text-xs text-stone-500 font-light mt-0.5 truncate">Configure departure batch details, day-by-day itinerary schedule, slots, pricing, and inclusions</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {editing && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sourcePkgId = editing.packageId || form.packageId
-                      setEditing(null)
-                      setForm((prev) => ({
-                        ...prev,
-                        packageId: sourcePkgId,
-                        departureDate: '',
-                        returnDate: '',
-                        slotsBooked: '0',
-                      }))
-                      setFormTab('details')
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    + Add Another Date
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (editing) {
+                      setDateRanges(prev => [...(prev || []), { departureDate: '', returnDate: '', slotsTotal: String(form.slotsTotal || 20) }])
+                    } else {
+                      const base = dateRanges.length > 0 ? dateRanges : [{ departureDate: form.departureDate || '', returnDate: form.returnDate || '', slotsTotal: String(form.slotsTotal || '') }]
+                      setDateRanges([...base, { departureDate: '', returnDate: '', slotsTotal: String(form.slotsTotal || '') }])
+                    }
+                    setFormTab('details')
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  + Add Another Date
+                </button>
                 <button
                   type="button"
                   onClick={() => { setShowForm(false); setEditing(null) }}
@@ -880,45 +917,192 @@ export default function GroupDeparturesPage({ groupDepartures, setGroupDeparture
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="form-departure-date" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                          Departure Date <span className="text-rose-500" aria-hidden="true">*</span>
-                        </label>
-                        <input
-                          id="form-departure-date"
-                          type="date"
-                          required
-                          value={form.departureDate}
-                          onChange={(e) => {
-                            const newDepDate = e.target.value
-                            let autoReturn = form.returnDate
-                            const currentPkg = packages.find(p => p.id === form.packageId)
-                            const durDays = pkgMode === 'new'
-                              ? parseInt(newPkgDuration, 10)
-                              : (currentPkg ? parseDurationDays(currentPkg.duration) : null)
-                            if (newDepDate && durDays) {
-                              autoReturn = calculateEndDate(newDepDate, durDays)
-                            }
-                            setForm({ ...form, departureDate: newDepDate, returnDate: autoReturn })
-                          }}
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                        />
+                    {/* Existing Scheduled Dates for this Package */}
+                    {form.packageId && (() => {
+                      const existingForPkg = (groupDepartures || []).filter(g => String(g.packageId) === String(form.packageId))
+                      if (existingForPkg.length === 0) return null
+                      return (
+                        <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-stone-700 uppercase tracking-wider">
+                              Existing Scheduled Dates ({existingForPkg.length})
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {existingForPkg.map(depItem => {
+                              const isCurrent = editing && String(editing.id) === String(depItem.id)
+                              const depD = depItem.departureDate ? String(depItem.departureDate).split('T')[0] : 'TBD'
+                              const retD = depItem.returnDate ? String(depItem.returnDate).split('T')[0] : 'TBD'
+                              return (
+                                <button
+                                  key={depItem.id}
+                                  type="button"
+                                  onClick={() => openEdit(depItem)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                    isCurrent
+                                      ? 'bg-amber-600 text-white border-amber-600'
+                                      : 'bg-white text-stone-700 border-stone-200 hover:border-amber-400'
+                                  }`}
+                                >
+                                  {depD} → {retD} ({depItem.slots?.booked ?? depItem.slotsBooked ?? 0}/{depItem.slots?.total ?? depItem.slotsTotal ?? 20})
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })()}
+
+                    {(editing || dateRanges.length <= 1) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label htmlFor="form-departure-date" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                            Departure Date <span className="text-rose-500" aria-hidden="true">*</span>
+                          </label>
+                          <input
+                            id="form-departure-date"
+                            type="date"
+                            required={Boolean(editing || dateRanges.length <= 1)}
+                            value={editing ? form.departureDate : (dateRanges[0]?.departureDate ?? form.departureDate)}
+                            onChange={(e) => {
+                              const newDepDate = e.target.value
+                              let autoReturn = editing ? form.returnDate : (dateRanges[0]?.returnDate ?? form.returnDate)
+                              const currentPkg = packages.find(p => p.id === form.packageId)
+                              const durDays = pkgMode === 'new'
+                                ? parseInt(newPkgDuration, 10)
+                                : (currentPkg ? parseDurationDays(currentPkg.duration) : null)
+                              if (newDepDate && durDays) {
+                                autoReturn = calculateEndDate(newDepDate, durDays)
+                              }
+                              setForm({ ...form, departureDate: newDepDate, returnDate: autoReturn })
+                              if (!editing) {
+                                setDateRanges(prev => {
+                                  const next = prev.length > 0 ? [...prev] : [{ departureDate: '', returnDate: '', slotsTotal: '' }]
+                                  next[0] = { ...next[0], departureDate: newDepDate, returnDate: autoReturn }
+                                  return next
+                                })
+                              }
+                            }}
+                            className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="form-return-date" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                            Return Date <span className="text-rose-500" aria-hidden="true">*</span>
+                          </label>
+                          <input
+                            id="form-return-date"
+                            type="date"
+                            required={Boolean(editing || dateRanges.length <= 1)}
+                            value={editing ? form.returnDate : (dateRanges[0]?.returnDate ?? form.returnDate)}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setForm({ ...form, returnDate: val })
+                              if (!editing) {
+                                setDateRanges(prev => {
+                                  const next = prev.length > 0 ? [...prev] : [{ departureDate: '', returnDate: '', slotsTotal: '' }]
+                                  next[0] = { ...next[0], returnDate: val }
+                                  return next
+                                })
+                              }
+                            }}
+                            className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label htmlFor="form-return-date" className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                          Return Date <span className="text-rose-500" aria-hidden="true">*</span>
-                        </label>
-                        <input
-                          id="form-return-date"
-                          type="date"
-                          required
-                          value={form.returnDate}
-                          onChange={(e) => setForm({ ...form, returnDate: e.target.value })}
-                          className="w-full bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg p-3 text-sm text-stone-855 outline-none transition-all"
-                        />
+                    )}
+
+                    {/* Multi-Date Ranges (when adding multiple dates or appending new dates while editing) */}
+                    {((!editing && dateRanges.length > 1) || (editing && dateRanges.length > 0)) && (
+                      <div className="p-3 bg-amber-50/50 border border-amber-200/80 rounded-xl space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-stone-800">
+                            {editing ? `Additional New Dates (${dateRanges.length})` : `Departure Dates (${dateRanges.length})`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDateRanges(prev => [...prev, { departureDate: '', returnDate: '', slotsTotal: String(form.slotsTotal || '') }])}
+                            className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                          >
+                            + Add Date Range
+                          </button>
+                        </div>
+                        {dateRanges.map((range, idx) => (
+                          <div key={idx} className="grid grid-cols-12 gap-2 items-end bg-white/90 p-2.5 rounded-lg border border-amber-200/60">
+                            <div className="col-span-5">
+                              <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Departure Date</label>
+                              <input
+                                type="date"
+                                required
+                                value={range.departureDate}
+                                onChange={(e) => {
+                                  const newDepDate = e.target.value
+                                  let autoReturn = range.returnDate
+                                  const currentPkg = packages.find(p => p.id === form.packageId)
+                                  const durDays = pkgMode === 'new'
+                                    ? parseInt(newPkgDuration, 10)
+                                    : (currentPkg ? parseDurationDays(currentPkg.duration) : null)
+                                  if (newDepDate && durDays) {
+                                    autoReturn = calculateEndDate(newDepDate, durDays)
+                                  }
+                                  const next = [...dateRanges]
+                                  next[idx] = { ...next[idx], departureDate: newDepDate, returnDate: autoReturn }
+                                  setDateRanges(next)
+                                  if (!editing && idx === 0) {
+                                    setForm(prev => ({ ...prev, departureDate: newDepDate, returnDate: autoReturn }))
+                                  }
+                                }}
+                                className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                              />
+                            </div>
+                            <div className="col-span-4">
+                              <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Return Date</label>
+                              <input
+                                type="date"
+                                required
+                                value={range.returnDate}
+                                onChange={(e) => {
+                                  const next = [...dateRanges]
+                                  next[idx] = { ...next[idx], returnDate: e.target.value }
+                                  setDateRanges(next)
+                                  if (!editing && idx === 0) {
+                                    setForm(prev => ({ ...prev, returnDate: e.target.value }))
+                                  }
+                                }}
+                                className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Slots</label>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder={String(form.slotsTotal || 20)}
+                                value={range.slotsTotal}
+                                onChange={(e) => {
+                                  const next = [...dateRanges]
+                                  next[idx] = { ...next[idx], slotsTotal: e.target.value }
+                                  setDateRanges(next)
+                                }}
+                                className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                              />
+                            </div>
+                            <div className="col-span-1 flex justify-end">
+                              {(editing || dateRanges.length > 1) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDateRanges(dateRanges.filter((_, i) => i !== idx))}
+                                  title="Remove date range"
+                                  className="p-2 text-stone-400 hover:text-rose-600 font-bold text-xs cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>

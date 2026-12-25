@@ -395,6 +395,10 @@ describe('Empirical Adversarial Verification Suite — Milestone 3 (Admin Dashbo
         fireEvent.change(dateInput, { target: { value: '2026-10-01' } });
       }
 
+      // Select Confirmed status since only Confirmed bookings consume slots
+      const confirmedRadio = screen.getByRole('radio', { name: /Confirmed/i });
+      fireEvent.click(confirmedRadio);
+
       const submitBtn = screen.getAllByRole('button', { name: /Create Booking/i })[1];
       fireEvent.click(submitBtn);
 

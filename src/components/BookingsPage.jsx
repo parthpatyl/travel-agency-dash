@@ -348,13 +348,15 @@ export default function BookingsPage({
       }
     }
 
-    // Slot validation guard (read-only check; backend is the source of truth)
-    if (editBookingObj.package !== editPackage || newGuestCount !== (editBookingObj.guests || 1)) {
+    // Slot validation guard (read-only check; only Confirmed bookings consume slots)
+    const wasConfirmed = editBookingObj.status === 'Confirmed'
+    const willBeConfirmed = editStatus === 'Confirmed'
+    if (willBeConfirmed && (!wasConfirmed || editBookingObj.package !== editPackage || newGuestCount !== (editBookingObj.guests || 1))) {
       const targetPkg = packages.find(p => p.name === editPackage)
       if (targetPkg) {
         const slotsLeft = targetPkg.slots.total - targetPkg.slots.booked
-        if (editBookingObj.package !== editPackage) {
-          // Full re-check for new package
+        if (!wasConfirmed || editBookingObj.package !== editPackage) {
+          // Full re-check for newly confirmed or new package
           if (slotsLeft < newGuestCount) {
             if (addNotification) {
               addNotification(`Error: Not enough slots for ${newGuestCount} guests in ${editPackage}. Only ${slotsLeft} left.`, 'warning')
@@ -362,7 +364,7 @@ export default function BookingsPage({
             return
           }
         } else {
-          // Same package, guests changed — check delta
+          // Already confirmed on same package, guests changed — check delta
           const oldGuests = editBookingObj.guests || 1
           const delta = newGuestCount - oldGuests
           if (delta > 0 && slotsLeft < delta) {
@@ -779,9 +781,9 @@ export default function BookingsPage({
       }
     }
     
-    // Check package availability (per-guest slot consumption)
+    // Check package availability (per-guest slot consumption — only Confirmed bookings reserve slots)
     const targetPkg = packages.find(p => p.name === newPackage)
-    if (targetPkg) {
+    if (targetPkg && newStatus === 'Confirmed') {
       const slotsLeft = targetPkg.slots.total - targetPkg.slots.booked
       if (slotsLeft < totalGuestCount) {
         const msg = `Error: Not enough slots for ${totalGuestCount} guests in ${newPackage}. Only ${slotsLeft} left.`

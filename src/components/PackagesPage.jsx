@@ -146,8 +146,20 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
     'Andaman & Nicobar Islands', 'Chandigarh', 'Delhi', 'Lakshadweep', 'Puducherry',
   ]
+  const CONTINENT_COUNTRIES = {
+    'Asia': ['Vietnam', 'Thailand', 'Indonesia (Bali)', 'Japan', 'South Korea', 'China', 'Taiwan', 'Singapore', 'Malaysia', 'Cambodia', 'Laos', 'Myanmar', 'Philippines', 'Sri Lanka', 'Nepal', 'Bhutan', 'Maldives', 'Kazakhstan', 'Uzbekistan', 'Azerbaijan', 'Georgia', 'Armenia', 'India'],
+    'Europe': ['France', 'Italy', 'Switzerland', 'United Kingdom', 'Spain', 'Portugal', 'Germany', 'Austria', 'Netherlands', 'Belgium', 'Greece', 'Turkey', 'Norway', 'Sweden', 'Finland', 'Denmark', 'Iceland', 'Czech Republic', 'Hungary', 'Poland', 'Croatia', 'Ireland', 'Scotland'],
+    'Africa': ['Kenya', 'Tanzania', 'South Africa', 'Egypt', 'Morocco', 'Mauritius', 'Seychelles', 'Namibia', 'Botswana', 'Zambia', 'Zimbabwe', 'Madagascar', 'Tunisia', 'Ethiopia'],
+    'North America': ['United States', 'Canada', 'Mexico', 'Costa Rica', 'Jamaica', 'Bahamas', 'Cuba', 'Dominican Republic'],
+    'South America': ['Peru', 'Brazil', 'Argentina', 'Chile', 'Colombia', 'Ecuador', 'Bolivia'],
+    'Australia': ['Australia', 'New Zealand', 'Fiji', 'Tahiti'],
+    'Middle East': ['United Arab Emirates (Dubai)', 'Oman', 'Jordan', 'Saudi Arabia', 'Qatar', 'Bahrain', 'Israel'],
+    'Antarctica': ['Antarctica Peninsula', 'South Georgia', 'Falkland Islands'],
+  }
   const [pkgRegion, setPkgRegion] = useState('Asia')
   const [pkgState, setPkgState] = useState('')
+  const [pkgCountry, setPkgCountry] = useState('')
+  const [pkgCustomCountry, setPkgCustomCountry] = useState('')
   const isAddingPkgRef = useRef(false)
   const [isAddingPkg, setIsAddingPkg] = useState(false)
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
@@ -205,6 +217,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgCostPrice, setEditPkgCostPrice] = useState('')
   const [editPkgRegion, setEditPkgRegion] = useState('Asia')
   const [editPkgState, setEditPkgState] = useState('')
+  const [editPkgCountry, setEditPkgCountry] = useState('')
+  const [editPkgCustomCountry, setEditPkgCustomCountry] = useState('')
   const [editPkgWeatherCity, setEditPkgWeatherCity] = useState('')
   const [editPkgCategory, setEditPkgCategory] = useState('standard')
   const [editPkgSlots, setEditPkgSlots] = useState('15')
@@ -231,6 +245,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgExclusions, setEditPkgExclusions] = useState([])
   const [editPkgExclusionInput, setEditPkgExclusionInput] = useState('')
   const [editPkgIsBespoke, setEditPkgIsBespoke] = useState(false)
+  const [editPkgNewDepartureRanges, setEditPkgNewDepartureRanges] = useState([])
   // Edit Package Form Itinerary States
   const [editPkgFormItinerary, setEditPkgFormItinerary] = useState([])
   const [editPkgFormDayNum, setEditPkgFormDayNum] = useState('1')
@@ -482,8 +497,18 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setEditPkgPriceOnRequest(!hasPrice)
     setEditPkgPrice(hasPrice ? pkg.basePrice.toString() : '')
     setEditPkgCostPrice(pkg.costPrice != null ? pkg.costPrice.toString() : '')
-    setEditPkgRegion(pkg.region || 'Asia')
+    const initRegion = pkg.region || 'Asia'
+    setEditPkgRegion(initRegion)
     setEditPkgState(pkg.state || '')
+    const initCountry = pkg.country || ''
+    const knownCountries = CONTINENT_COUNTRIES[initRegion] || []
+    if (initRegion !== 'India' && initCountry && !knownCountries.includes(initCountry)) {
+      setEditPkgCountry('__other__')
+      setEditPkgCustomCountry(initCountry)
+    } else {
+      setEditPkgCountry(initCountry)
+      setEditPkgCustomCountry('')
+    }
     setEditPkgSlots(pkg.slots?.total != null ? pkg.slots.total.toString() : '10')
     setEditPkgCardImage(pkg.cardImage || '')
     setEditPkgHeroImage(pkg.heroImage || '')
@@ -514,6 +539,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setEditPkgFormDayTitle('')
     setEditPkgFormDayDesc('')
     setEditingEditPkgFormDayIdx(null)
+    setEditPkgNewDepartureRanges([])
     setShowEditPackageForm(true)
   }
 
@@ -574,6 +600,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       costPrice: editPkgCostPrice ? parseFloat((editPkgCostPrice || '').replace(/,/g, '')) : (selectedPackage.costPrice != null ? selectedPackage.costPrice : null),
       region: editPkgRegion,
       state: editPkgRegion === 'India' ? editPkgState : '',
+      country: editPkgRegion === 'India' ? 'India' : (editPkgCountry === '__other__' ? editPkgCustomCountry.trim() : editPkgCountry),
       category: editPkgCategory,
       slots: editPkgIsBespoke ? { booked: 0, total: 999 } : { ...(selectedPackage.slots || { booked: 0 }), total: parseInt(editPkgSlots) >= 0 ? parseInt(editPkgSlots) : 10 },
       inclusionsSelection: editPkgInclusions,
@@ -611,6 +638,45 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
         const serverPkg = await res.json()
         setPackages(packages.map(p => p.id === serverPkg.id ? { ...updated, ...serverPkg } : p))
         setSelectedPackage({ ...updated, ...serverPkg })
+        const validNewRanges = editPkgNewDepartureRanges.filter(r => r.departureDate && r.returnDate)
+        if (validNewRanges.length > 0) {
+          const createdDeps = []
+          for (let idx = 0; idx < validNewRanges.length; idx++) {
+            const range = validNewRanges[idx]
+            const batchSlots = parseInt(range.slotsTotal, 10) || serverPkg.slots?.total || parseInt(editPkgSlots, 10) || 15
+            try {
+              const depRes = await fetch(`${API_URL}/api/group-departures`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  packageId: serverPkg.id,
+                  packageCurrency: serverPkg.currency || editPkgCurrency || 'INR',
+                  title: `${serverPkg.name} — Batch ${getScheduledDeparturesCount(serverPkg.id) + idx + 1}`,
+                  departureDate: range.departureDate,
+                  returnDate: range.returnDate,
+                  slotsTotal: batchSlots,
+                  costPrice: parseFloat(editPkgCostPrice) || 0,
+                  ctaBadge: 'Guaranteed Departure',
+                  inclusions: editPkgInclusionsList,
+                  exclusions: editPkgExclusions,
+                  highlights: editPkgHighlights,
+                  itinerary: editPkgFormItinerary || [],
+                  termsAndConditions: editPkgTerms,
+                  status: 'scheduled',
+                  priceModifier: 0,
+                  notes: serverPkg.description
+                })
+              })
+              if (depRes.ok) createdDeps.push(await depRes.json())
+            } catch (err) {
+              console.error('Failed to persist group departure:', err)
+            }
+          }
+          if (createdDeps.length > 0 && setGroupDepartures) {
+            setGroupDepartures(prev => [...(prev || groupDepartures || []), ...createdDeps])
+          }
+        }
+        setEditPkgNewDepartureRanges([])
         setShowEditPackageForm(false)
         if (addNotification) addNotification(`Package ${updated.name} updated successfully`, 'success')
         return
@@ -718,6 +784,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       costPrice: pkgCostPrice ? parseFloat((pkgCostPrice || '').replace(/,/g, '')) : null,
       region: pkgRegion,
       state: pkgRegion === 'India' ? pkgState : '',
+      country: pkgRegion === 'India' ? 'India' : (pkgCountry === '__other__' ? pkgCustomCountry.trim() : pkgCountry),
       category: pkgCategory,
       slots: bespokeMode ? { booked: 0, total: 999 } : { booked: 0, total: parseInt(pkgSlots) || 10 },
       trend: 'New',
@@ -825,6 +892,9 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgPriceOnRequest(false)
     setPkgCostPrice('')
     setPkgRegion('Asia')
+    setPkgState('')
+    setPkgCountry('')
+    setPkgCustomCountry('')
     setPkgWeatherCity('')
     setPkgCategory('standard')
     setPkgSlots('15')
@@ -1086,7 +1156,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     <div className="flex flex-wrap justify-between items-center gap-2 mb-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span className="px-2 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-stone-100 text-stone-600 border border-stone-200">
-                          {pkg.region}
+                          {pkg.region}{(pkg.country || pkg.state) ? ` · ${pkg.country || pkg.state}` : ''}
                         </span>
                         {isHighDemand && (
                           <span className="px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-rose-50 text-rose-700 border border-rose-200 animate-pulse flex items-center gap-0.5">
@@ -2072,6 +2142,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           onChange={(e) => {
                             setPkgRegion(e.target.value)
                             if (e.target.value !== 'India') setPkgState('')
+                            setPkgCountry('')
+                            setPkgCustomCountry('')
                           }}
                           className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                         >
@@ -2080,7 +2152,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           ))}
                         </select>
                       </div>
-                      {pkgRegion === 'India' && (
+                      {pkgRegion === 'India' ? (
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">State / UT</label>
                           <select
@@ -2093,6 +2165,33 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               <option key={st} value={st}>{st}</option>
                             ))}
                           </select>
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Country</label>
+                          <select
+                            value={pkgCountry}
+                            onChange={(e) => {
+                              setPkgCountry(e.target.value)
+                              if (e.target.value !== '__other__') setPkgCustomCountry('')
+                            }}
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                          >
+                            <option value="">Select country...</option>
+                            {(CONTINENT_COUNTRIES[pkgRegion] || []).map((c) => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
+                            <option value="__other__">Other / Custom...</option>
+                          </select>
+                          {pkgCountry === '__other__' && (
+                            <input
+                              type="text"
+                              value={pkgCustomCountry}
+                              onChange={(e) => setPkgCustomCountry(e.target.value)}
+                              placeholder="Enter country name..."
+                              className="w-full mt-2 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                            />
+                          )}
                         </div>
                       )}
                       <div>
@@ -3039,6 +3138,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             onChange={(e) => {
                               setEditPkgRegion(e.target.value)
                               if (e.target.value !== 'India') setEditPkgState('')
+                              setEditPkgCountry('')
+                              setEditPkgCustomCountry('')
                             }}
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           >
@@ -3047,7 +3148,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             ))}
                           </select>
                         </div>
-                        {editPkgRegion === 'India' && (
+                        {editPkgRegion === 'India' ? (
                           <div>
                             <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">State / UT</label>
                             <select
@@ -3060,6 +3161,33 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                                 <option key={st} value={st}>{st}</option>
                               ))}
                             </select>
+                          </div>
+                        ) : (
+                          <div>
+                            <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Country</label>
+                            <select
+                              value={editPkgCountry}
+                              onChange={(e) => {
+                                setEditPkgCountry(e.target.value)
+                                if (e.target.value !== '__other__') setEditPkgCustomCountry('')
+                              }}
+                              className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                            >
+                              <option value="">Select country...</option>
+                              {(CONTINENT_COUNTRIES[editPkgRegion] || []).map((c) => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                              <option value="__other__">Other / Custom...</option>
+                            </select>
+                            {editPkgCountry === '__other__' && (
+                              <input
+                                type="text"
+                                value={editPkgCustomCountry}
+                                onChange={(e) => setEditPkgCustomCountry(e.target.value)}
+                                placeholder="Enter country name..."
+                                className="w-full mt-2 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                              />
+                            )}
                           </div>
                         )}
                         <div>
@@ -3112,35 +3240,118 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         </div>
                       </div>
 
-                      {/* Shortcut to Manage Departure Dates */}
+                      {/* Inline Scheduled Departure Dates + Shortcut to Group Departures */}
                       {selectedPackage && (() => {
-                        const depCount = getScheduledDeparturesCount(selectedPackage.id)
+                        const existingDeps = (groupDepartures || []).filter(g => String(g.packageId) === String(selectedPackage.id))
+                        const depCount = existingDeps.length
                         return (
-                          <div className="flex items-center justify-between gap-3 p-3 bg-amber-50/60 border border-amber-200/70 rounded-xl">
-                            <div>
-                              <span className="text-xs font-bold text-stone-800 block">Scheduled Group Departures</span>
-                              <span className="text-[10px] text-stone-500">
-                                {depCount > 0
-                                  ? `${depCount} scheduled departure${depCount === 1 ? '' : 's'} linked to this package`
-                                  : 'Add or manage fixed departure dates and slot capacity'}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowEditPackageForm(false)
-                                setEditFormTab('basic')
-                                if (onManagePackageDates) onManagePackageDates(selectedPackage.id)
-                              }}
-                              className="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
-                            >
-                              <span>Manage Departure Dates</span>
-                              {depCount > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold">
-                                  {depCount}
+                          <div className="p-3 bg-amber-50/60 border border-amber-200/70 rounded-xl space-y-3">
+                            <div className="flex items-center justify-between gap-3">
+                              <div>
+                                <span className="text-xs font-bold text-stone-800 block">Scheduled Group Departures</span>
+                                <span className="text-[10px] text-stone-500">
+                                  {depCount > 0
+                                    ? `${depCount} scheduled departure${depCount === 1 ? '' : 's'} linked to this package`
+                                    : 'Add or manage fixed departure dates and slot capacity'}
                                 </span>
-                              )}
-                            </button>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditPkgNewDepartureRanges(prev => [...prev, { departureDate: '', returnDate: '', slotsTotal: '' }])}
+                                  className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                                >
+                                  + Add Date Range
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowEditPackageForm(false)
+                                    setEditFormTab('basic')
+                                    if (onManagePackageDates) onManagePackageDates(selectedPackage.id)
+                                  }}
+                                  className="px-2.5 py-1.5 bg-white hover:bg-stone-50 border border-amber-300 text-amber-800 rounded-lg text-[10px] font-bold cursor-pointer"
+                                >
+                                  Manage Departure Dates ({depCount})
+                                </button>
+                              </div>
+                            </div>
+
+                            {existingDeps.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {existingDeps.map(depItem => {
+                                  const d1 = depItem.departureDate ? String(depItem.departureDate).split('T')[0] : 'TBD'
+                                  const d2 = depItem.returnDate ? String(depItem.returnDate).split('T')[0] : 'TBD'
+                                  return (
+                                    <span key={depItem.id} className="px-2.5 py-1 rounded-lg bg-white border border-amber-200/80 text-[11px] font-semibold text-stone-700">
+                                      {d1} → {d2} ({depItem.slots?.booked ?? depItem.slotsBooked ?? 0}/{depItem.slots?.total ?? depItem.slotsTotal ?? 20})
+                                    </span>
+                                  )
+                                })}
+                              </div>
+                            )}
+
+                            {editPkgNewDepartureRanges.length > 0 && (
+                              <div className="space-y-2 pt-1">
+                                {editPkgNewDepartureRanges.map((range, idx) => (
+                                  <div key={idx} className="grid grid-cols-12 gap-2 items-end bg-white/80 p-2 rounded-lg border border-amber-200/60">
+                                    <div className="col-span-5">
+                                      <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Departure Date</label>
+                                      <input
+                                        type="date"
+                                        required
+                                        value={range.departureDate}
+                                        onChange={(e) => {
+                                          const next = [...editPkgNewDepartureRanges]
+                                          next[idx] = { ...next[idx], departureDate: e.target.value }
+                                          setEditPkgNewDepartureRanges(next)
+                                        }}
+                                        className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                                      />
+                                    </div>
+                                    <div className="col-span-4">
+                                      <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Return Date</label>
+                                      <input
+                                        type="date"
+                                        required
+                                        value={range.returnDate}
+                                        onChange={(e) => {
+                                          const next = [...editPkgNewDepartureRanges]
+                                          next[idx] = { ...next[idx], returnDate: e.target.value }
+                                          setEditPkgNewDepartureRanges(next)
+                                        }}
+                                        className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                                      />
+                                    </div>
+                                    <div className="col-span-2">
+                                      <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1">Slots</label>
+                                      <input
+                                        type="number"
+                                        min="1"
+                                        placeholder={editPkgSlots || '15'}
+                                        value={range.slotsTotal}
+                                        onChange={(e) => {
+                                          const next = [...editPkgNewDepartureRanges]
+                                          next[idx] = { ...next[idx], slotsTotal: e.target.value }
+                                          setEditPkgNewDepartureRanges(next)
+                                        }}
+                                        className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+                                      />
+                                    </div>
+                                    <div className="col-span-1 flex justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditPkgNewDepartureRanges(editPkgNewDepartureRanges.filter((_, i) => i !== idx))}
+                                        title="Remove date range"
+                                        className="p-2 text-stone-400 hover:text-rose-600 font-bold text-xs cursor-pointer"
+                                      >
+                                        ✕
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )
                       })()}

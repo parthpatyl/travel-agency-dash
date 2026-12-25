@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import * as XLSX from 'xlsx'
 import { roleHas } from '../utils/permissions'
 import ReadOnlyBanner from './ReadOnlyBanner'
-import { validateEmail, validatePhone, validateName } from '../utils/validation'
+import { validateEmail, validatePhone, validateName, sanitizeSpreadsheetRows } from '../utils/validation'
 import { formatCurrency } from '../utils/currency'
 import { DEFAULT_AVATAR_IMAGE } from '../utils/image'
 import OptimizedImage from './OptimizedImage'
@@ -683,6 +684,49 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
     ? (clientsWithStats.find(c => c.id === selectedClient.id || (c.name || '').toLowerCase() === (selectedClient.name || '').toLowerCase()) || selectedClient)
     : null
 
+  const handleExportExcel = () => {
+    const listToExport = filtered.length > 0 ? filtered : clientsWithStats
+    if (listToExport.length === 0) {
+      if (addNotification) addNotification('No customers available to export', 'warning')
+      return
+    }
+    const rows = listToExport.map((c) => {
+      const details = getClientTravelDetails(c)
+      const passport = c.passport || {}
+      const visa = c.visa || {}
+      return {
+        'Client ID': c.id || '',
+        'Name': c.name || '',
+        'Email': c.email || '',
+        'Phone': c.phone || '',
+        'Tier': c.tier || 'Silver',
+        'Status': c.derivedStatus || c.status || 'Active',
+        'Total Bookings': c.totalCount ?? 0,
+        'LTV': c.totalLtv ?? 0,
+        'Travel Destination': details.travelDestination || '',
+        'Travel Date': details.travelDate || '',
+        'Adults': details.adults ?? 1,
+        'Children': details.children ?? 0,
+        'Child Ages': (details.childAges || []).join(', '),
+        'Passport Number': passport.number || 'Pending',
+        'Passport Status': c.dynamicPassportStatus || passport.status || 'Pending',
+        'Passport Expiry': passport.expires || 'Pending',
+        'Visa Country': visa.country || 'Pending',
+        'Visa Class': visa.class || 'Tourist',
+        'Visa Expiry': visa.expires || 'Pending',
+        'Last Contact': c.lastContact || '',
+        'Notes': c.notes || '',
+      }
+    })
+    const ws = XLSX.utils.json_to_sheet(sanitizeSpreadsheetRows(rows))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Customers')
+    XLSX.writeFile(wb, `kraft_customers_report_${new Date().toISOString().substring(0, 10)}.xlsx`)
+    if (addNotification) {
+      addNotification(`Exported ${listToExport.length} customer record(s) to Excel`, 'success')
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -691,17 +735,29 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
           <h2 className="text-xl font-bold text-stone-900 tracking-tight">Customer Accounts & CRM</h2>
           <p className="text-xs text-stone-400">Access profiles, travel preferences, and compliance documentation.</p>
         </div>
-        {canWriteClient && (
-        <button
-          onClick={() => setShowAddForm(true)}
-          className="py-2.5 px-4 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm active:scale-[0.98] transition-all duration-300 flex items-center gap-2 cursor-pointer"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-          </svg>
-          Add Client Profile
-        </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="py-2.5 px-4 bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 rounded-xl text-xs font-bold shadow-xs active:scale-[0.98] transition-all duration-300 flex items-center gap-2 cursor-pointer"
+          >
+            <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Export to Excel
+          </button>
+          {canWriteClient && (
+          <button
+            onClick={() => setShowAddForm(true)}
+            className="py-2.5 px-4 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm active:scale-[0.98] transition-all duration-300 flex items-center gap-2 cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+            </svg>
+            Add Client Profile
+          </button>
+          )}
+        </div>
       </div>
 
       {selectedClient ? (
