@@ -136,6 +136,9 @@ export default function EnquiriesPage({ API_URL, authHeaders, addNotification, o
   }, [fetchEnquiries])
 
   const updateStatus = async (id, newStatus) => {
+    if (newStatus === 'converted') {
+      return convertToBooking(id)
+    }
     setUpdatingId(id)
     try {
       const res = await fetch(`${API_URL}/api/enquiries/${id}/status`, {
