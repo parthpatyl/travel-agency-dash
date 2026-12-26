@@ -132,4 +132,62 @@ describe('SettingsPage Dirty Tracking & Save Confirmation Modal', () => {
     // Modal should close
     expect(screen.queryByText('Changes Saved Successfully')).not.toBeInTheDocument()
   })
+
+  it('supports Show CTA Content toggle (keeping inputs editable) and Remove image button', () => {
+    let currentSettings = {
+      ...initialSettings,
+      ctaSection: {
+        bgImage: '/cta-banner.jpg',
+        badgeText: 'Summer Escape',
+        heading: 'Plan your trip',
+        description: 'Custom luxury itineraries.',
+        buttonText: 'Enquire now',
+        showContent: true,
+      },
+    }
+    const setSettingsMock = vi.fn().mockImplementation((next) => {
+      currentSettings = typeof next === 'function' ? next(currentSettings) : next
+    })
+
+    const { rerender } = render(
+      <SettingsPage
+        settings={currentSettings}
+        setSettings={setSettingsMock}
+        user={mockUser}
+        addNotification={vi.fn()}
+      />
+    )
+
+    const toggle = screen.getByRole('checkbox', { name: /Show CTA Content/i })
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+    rerender(
+      <SettingsPage
+        settings={currentSettings}
+        setSettings={setSettingsMock}
+        user={mockUser}
+        addNotification={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Hidden on live site')).toBeInTheDocument()
+    const headingInput = screen.getByDisplayValue('Plan your trip')
+    expect(headingInput).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: /Save CTA Changes \(1\)/i })).not.toBeDisabled()
+
+    const removeBtn = screen.getByRole('button', { name: /Remove image/i })
+    fireEvent.click(removeBtn)
+    rerender(
+      <SettingsPage
+        settings={currentSettings}
+        setSettings={setSettingsMock}
+        user={mockUser}
+        addNotification={vi.fn()}
+      />
+    )
+
+    expect(currentSettings.ctaSection.bgImage).toBe('')
+    expect(screen.queryByRole('button', { name: /Remove image/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save CTA Changes \(2\)/i })).not.toBeDisabled()
+  })
 })

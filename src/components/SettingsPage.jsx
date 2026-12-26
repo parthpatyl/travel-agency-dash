@@ -114,10 +114,11 @@ export default function SettingsPage({
 
   const ctaSection = settings.ctaSection ?? {
     bgImage: '',
-    badgeText: 'Your Next Chapter',
-    heading: 'Ready to start planning your escape?',
-    description: 'Get in touch with our expert luxury travel specialists. We will customize every detail of your itinerary to build your perfect journey.',
-    buttonText: 'Request custom quote'
+    badgeText: '',
+    heading: '',
+    description: '',
+    buttonText: '',
+    showContent: true
   }
 
   const updateSectionVisibility = (key, value) => {
@@ -863,6 +864,13 @@ export default function SettingsPage({
     if ((c.bgImage || '') !== (b.bgImage || '')) {
       diffs.push({ label: 'CTA Background Image', oldVal: b.bgImage, newVal: c.bgImage })
     }
+    if ((c.showContent !== false) !== (b.showContent !== false)) {
+      diffs.push({
+        label: 'Show CTA Content',
+        oldVal: b.showContent !== false ? 'Visible' : 'Hidden',
+        newVal: c.showContent !== false ? 'Visible' : 'Hidden'
+      })
+    }
     return diffs
   }, [])
 
@@ -1502,44 +1510,81 @@ export default function SettingsPage({
             </div>
 
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Show CTA Content toggle */}
+              <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-stone-50 border border-stone-200/80">
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Tagline Badge Text</label>
-                  <input
-                    type="text"
-                    value={ctaSection.badgeText || ''}
-                    onChange={(e) => updateCtaField('badgeText', e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 uppercase"
-                  />
+                  <div className="text-xs font-bold text-stone-800 flex items-center gap-2">
+                    Show CTA Content
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                        ctaSection.showContent !== false
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-stone-200 text-stone-600'
+                      }`}
+                    >
+                      {ctaSection.showContent !== false ? 'Visible' : 'Hidden on live site'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    Turn off to keep your saved copy in the database while showing a clean image-only banner (or hiding the section if no image is set).
+                  </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Heading</label>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input
-                    type="text"
-                    value={ctaSection.heading || ''}
-                    onChange={(e) => updateCtaField('heading', e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 font-semibold"
+                    type="checkbox"
+                    aria-label="Show CTA Content"
+                    checked={ctaSection.showContent !== false}
+                    onChange={(e) => updateCtaField('showContent', e.target.checked)}
+                    className="sr-only peer"
                   />
-                </div>
+                  <div className="w-10 h-5 bg-stone-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-amber-500/30 rounded-full peer peer-checked:bg-amber-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5" />
+                </label>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Description</label>
-                  <textarea
-                    rows={2}
-                    value={ctaSection.description || ''}
-                    onChange={(e) => updateCtaField('description', e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
-                  />
+
+              <div className={`space-y-4 transition-opacity ${ctaSection.showContent === false ? 'opacity-60' : ''}`}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Tagline Badge Text</label>
+                    <input
+                      type="text"
+                      value={ctaSection.badgeText || ''}
+                      onChange={(e) => updateCtaField('badgeText', e.target.value)}
+                      placeholder="Leave empty to hide"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Heading</label>
+                    <input
+                      type="text"
+                      value={ctaSection.heading || ''}
+                      onChange={(e) => updateCtaField('heading', e.target.value)}
+                      placeholder="Leave empty to hide"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 font-semibold"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Button Text</label>
-                  <input
-                    type="text"
-                    value={ctaSection.buttonText || ''}
-                    onChange={(e) => updateCtaField('buttonText', e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Description</label>
+                    <textarea
+                      rows={2}
+                      value={ctaSection.description || ''}
+                      onChange={(e) => updateCtaField('description', e.target.value)}
+                      placeholder="Leave empty to hide"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Button Text</label>
+                    <input
+                      type="text"
+                      value={ctaSection.buttonText || ''}
+                      onChange={(e) => updateCtaField('buttonText', e.target.value)}
+                      placeholder="Leave empty to hide"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1556,14 +1601,25 @@ export default function SettingsPage({
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="inline-flex items-center px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors">
-                      <svg className="w-4 h-4 mr-2 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                      </svg>
-                      Upload New CTA Image
-                      <input type="file" accept="image/*" onChange={handleCtaBgUpload} className="hidden" />
-                    </label>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors">
+                        <svg className="w-4 h-4 mr-2 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        Upload New CTA Image
+                        <input type="file" accept="image/*" onChange={handleCtaBgUpload} className="hidden" />
+                      </label>
+                      {ctaSection.bgImage && (
+                        <button
+                          type="button"
+                          onClick={() => updateCtaField('bgImage', '')}
+                          className="inline-flex items-center px-3.5 py-2 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
+                        >
+                          Remove image
+                        </button>
+                      )}
+                    </div>
                     <p className="text-[11px] text-stone-400">Stored directly in database. High-resolution banner photo for the bottom conversion card.</p>
                   </div>
                 </div>
