@@ -1737,10 +1737,7 @@ export default function NavigationPage({ token, addNotification, user }) {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-3 pt-1">
           {carouselItems.map((item, idx) => {
-            const itemImg = getImgUrl(
-              item.image,
-              'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80'
-            )
+            const itemImg = getImgUrl(item.image)
 
             return (
               <div
@@ -1767,7 +1764,6 @@ export default function NavigationPage({ token, addNotification, user }) {
                   <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-stone-100 ring-2 ring-stone-200/80 shadow-md my-1 group-hover:scale-105 transition-transform">
                     <OptimizedImage
                       src={itemImg}
-                      fallback="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80"
                       alt={item.name}
                       width={320}
                       sizes="80px"
@@ -2549,14 +2545,13 @@ export default function NavigationPage({ token, addNotification, user }) {
 
                 <div className="flex justify-start sm:justify-center gap-5 sm:gap-6 overflow-x-auto pb-4 pt-2 px-2 custom-scrollbar">
                   {carouselItems.filter(item => item.isActive !== false).map((dest, idx) => {
-                    const img = dest.image || 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80'
+                    const img = dest.image || ''
 
                     return (
                       <div key={dest.id || idx} className="group flex flex-col items-center gap-2 shrink-0 min-w-[85px] text-center">
                         <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-stone-100 shadow-md ring-2 ring-stone-200/80 transition-transform group-hover:scale-105">
                           <OptimizedImage
                             src={img}
-                            fallback="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=400&q=80"
                             alt={dest.name}
                             width={320}
                             sizes="96px"

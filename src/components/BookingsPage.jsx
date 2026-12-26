@@ -735,7 +735,7 @@ export default function BookingsPage({
         email: newClientEmail.trim(),
         phone: newClientPhone.trim() || '+1 555-0100',
         country: newClientLocation.trim() || 'United States',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+        avatar: '',
         tier: 'Silver',
         status: 'Inquiry',
         totalSpent: parseFloat(newAmount) || 0,

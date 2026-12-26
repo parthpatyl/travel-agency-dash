@@ -3,19 +3,14 @@ export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 export const VERCEL_IMAGE_SIZES = [320, 640, 828, 1200, 1920]
 export const VERCEL_IMAGE_QUALITIES = [75, 85]
 
-export const DEFAULT_FALLBACK_IMAGE = '/logo.webp'
+export const DEFAULT_FALLBACK_IMAGE =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="#e5e7eb"/><g fill="none" stroke="#9ca3af" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><rect x="260" y="190" width="280" height="220" rx="24"/><circle cx="345" cy="265" r="24" fill="#9ca3af" stroke="none"/><path d="M275 385l75-85 55 55 45-45 75 75"/></g></svg>'
+  )
 export const DEFAULT_AVATAR_IMAGE = '/assets/default-avatar.webp'
 
-const LEGACY_UNSPLASH_URLS = {
-  '/assets/unsplash-swiss-alps.webp': 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-dubai.webp': 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-bali.webp': 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-greece.webp': 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-amalfi.webp': 'https://images.unsplash.com/photo-1533658280853-e4a10c25a30d?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-kashmir.webp': 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-african-safari.webp': 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=600&q=80',
-  '/assets/unsplash-pkg-card.webp': 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=80',
-}
+const LEGACY_UNSPLASH_URLS = {}
 
 export function snapVercelWidth(width = 640) {
   const num = Number(width)

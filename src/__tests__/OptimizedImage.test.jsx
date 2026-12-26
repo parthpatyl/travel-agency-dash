@@ -34,7 +34,8 @@ describe('Image Optimization & Lazy Loading (Admin Dashboard)', () => {
     expect(url).toBe('/_vercel/image?url=%2Fassets%2Funsplash-pkg-card.webp&w=640&q=75')
 
     expect(getImgUrl('/logo.webp', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe('/logo.webp')
-    expect(getImgUrl('', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe('/logo.webp')
+    expect(getImgUrl('', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe(DEFAULT_FALLBACK_IMAGE)
+    expect(getImgUrl('', DEFAULT_FALLBACK_IMAGE)).toMatch(/^data:image\/svg\+xml,/)
     expect(getImgUrl('/assets/default-avatar.webp', DEFAULT_FALLBACK_IMAGE, { width: 320, quality: 75, forceVercel: true })).toBe('/assets/default-avatar.webp')
     expect(getImgSrcSet('/logo.webp', [320, 640], { forceVercel: true })).toBeUndefined()
   })

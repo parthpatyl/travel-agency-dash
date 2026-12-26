@@ -2,11 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { cropAndCompressImage, formatFileSize } from '../utils/imageCompressor'
 import OptimizedImage from './OptimizedImage'
+import { DEFAULT_FALLBACK_IMAGE } from '../utils/image'
 import ConfirmDialog from './ConfirmDialog'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
-const FALLBACK_CATEGORY_IMG = 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80'
+const FALLBACK_CATEGORY_IMG = DEFAULT_FALLBACK_IMAGE
 
 export default function SpecialityCategoriesAdmin({ addNotification, token }) {
   const [categories, setCategories] = useState([])
