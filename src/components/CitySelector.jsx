@@ -1,95 +1,205 @@
 import { useState, useRef, useEffect } from 'react'
 
-/**
- * Extracts visible city names from the navigation_menu structure matching the selected region/state/country.
- */
+const REGION_TO_NAV_CONTINENT = {
+  africa: ['africa'],
+  asia: ['asia'],
+  australia: ['australia', 'australia & new zealand'],
+  europe: ['europe'],
+  'north america': ['america'],
+  'south america': ['america'],
+  'middle east': ['middle_east', 'middle east'],
+  antarctica: ['antarctica'],
+}
+
+const LOCATION_ALIASES = {
+  'united states': ['usa', 'us', 'america'],
+  usa: ['united states', 'us'],
+  'united arab emirates (dubai)': ['united arab emirates', 'uae', 'dubai'],
+  'united arab emirates': ['uae', 'dubai', 'united arab emirates (dubai)'],
+  'united kingdom': ['uk', 'united kingdom & ireland', 'scotland'],
+  'andaman & nicobar islands': ['andaman & nicobar', 'andaman'],
+  puducherry: ['puducherry & daman', 'pondicherry'],
+  delhi: ['punjab & delhi', 'new delhi'],
+  punjab: ['punjab & delhi'],
+  telangana: ['andhra & telangana'],
+  'andhra pradesh': ['andhra & telangana'],
+  'arunachal pradesh': ['arunachal & nagaland'],
+  nagaland: ['arunachal & nagaland'],
+  'daman & diu': ['puducherry & daman'],
+}
+
+function norm(s) {
+  return typeof s === 'string' ? s.trim().toLowerCase() : ''
+}
+
+function splitTokens(s) {
+  return norm(s)
+    .replace(/[()]/g, ' ')
+    .split(/[&,/]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
-export function getSuggestedCitiesFromNav(navMenu, region, state, country) {
-  if (!Array.isArray(navMenu) || navMenu.length === 0) return []
+export function matchesLocation(navName, selectedName) {
+  const a = norm(navName)
+  const b = norm(selectedName)
+  if (!a || !b) return false
+  if (a === b || a.includes(b) || b.includes(a)) return true
 
-  const normalize = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '')
-  const target = region === 'India' ? normalize(state) : normalize(country)
-  if (!target) return []
+  const aliasesA = LOCATION_ALIASES[a] || []
+  const aliasesB = LOCATION_ALIASES[b] || []
+  if (aliasesA.includes(b) || aliasesB.includes(a)) return true
 
-  const menuId = region === 'India' ? 'india' : 'destinations'
-  const rootItem = navMenu.find((m) => m.id === menuId)
-  if (!rootItem || !Array.isArray(rootItem.continents)) return []
+  const tokensA = splitTokens(a)
+  const tokensB = splitTokens(b)
+  return tokensA.some((ta) =>
+    tokensB.some((tb) => ta === tb || (ta.length >= 4 && tb.includes(ta)) || (tb.length >= 4 && ta.includes(tb)))
+  )
+}
 
-  const matchesTarget = (name) => {
-    const n = normalize(name)
-    if (!n) return false
-    return n === target || n.includes(target) || target.includes(n)
+function getNavContinentsForRegion(navMenu, region) {
+  if (!Array.isArray(navMenu) || navMenu.length === 0 || !region) return []
+  const regKey = norm(region)
+
+  if (regKey === 'india') {
+    const indiaRoot = navMenu.find((m) => m.id === 'india')
+    return Array.isArray(indiaRoot?.continents) ? indiaRoot.continents : []
   }
 
-  const cities = []
-  const seen = new Set()
+  const intlRoot = navMenu.find((m) => m.id === 'international' || m.id === 'destinations')
+  if (!Array.isArray(intlRoot?.continents)) return []
 
-  for (const continent of rootItem.continents) {
-    if (!Array.isArray(continent.countries)) continue
-    for (const c of continent.countries) {
-      if (!matchesTarget(c.name)) continue
-      if (!Array.isArray(c.cities)) continue
-      for (const city of c.cities) {
-        if (typeof city === 'object' && city !== null) {
-          if (city.visible === false) continue
-          const label = (city.label || '').trim()
-          if (label && !seen.has(label.toLowerCase())) {
-            seen.add(label.toLowerCase())
-            cities.push(label)
-          }
-        } else if (typeof city === 'string') {
-          const label = city.trim()
-          if (label && !seen.has(label.toLowerCase())) {
-            seen.add(label.toLowerCase())
-            cities.push(label)
-          }
-        }
-      }
+  const targets = REGION_TO_NAV_CONTINENT[regKey] || [regKey]
+  return intlRoot.continents.filter((cont) => {
+    const cid = norm(cont.id)
+    const cname = norm(cont.name)
+    return targets.some((t) => cid === t || cname === t || cname.includes(t) || t.includes(cname))
+  })
+}
+
+function extractVisibleCities(countryObj) {
+  if (!Array.isArray(countryObj?.cities)) return []
+  const out = []
+  for (const city of countryObj.cities) {
+    if (typeof city === 'object' && city !== null) {
+      if (city.visible === false) continue
+      const label = (city.label || '').trim()
+      if (label) out.push(label)
+    } else if (typeof city === 'string') {
+      const label = city.trim()
+      if (label) out.push(label)
     }
   }
-
-  return cities
+  return out
 }
 
 /**
- * Extracts all visible cities with their parent state/country context from navigation_menu.
+ * Merges static country/state options with visible countries/states from navigation_menu for the given region.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function getAllNavCitiesWithContext(navMenu) {
-  if (!Array.isArray(navMenu) || navMenu.length === 0) return []
+export function getMergedCountriesForRegion(navMenu, region, baseList = []) {
+  const result = [...baseList]
+  const seen = new Set(baseList.map((item) => norm(item)))
+  const continents = getNavContinentsForRegion(navMenu, region)
 
-  const result = []
-  const seen = new Set()
+  for (const cont of continents) {
+    if (!Array.isArray(cont?.countries)) continue
+    for (const c of cont.countries) {
+      if (c.visible === false) continue
+      const name = (c.name || '').trim()
+      if (!name) continue
+      const key = norm(name)
+      const alreadyCovered =
+        seen.has(key) ||
+        baseList.some((existing) => matchesLocation(name, existing))
+      if (!alreadyCovered) {
+        seen.add(key)
+        result.push(name)
+      }
+    }
+  }
+  return result
+}
 
-  for (const rootItem of navMenu) {
-    if (!Array.isArray(rootItem?.continents)) continue
-    for (const continent of rootItem.continents) {
-      if (!Array.isArray(continent?.countries)) continue
-      for (const country of continent.countries) {
-        if (!Array.isArray(country?.cities)) continue
-        const context = (country.name || '').trim()
-        for (const city of country.cities) {
-          const isObj = typeof city === 'object' && city !== null
-          if (isObj && city.visible === false) continue
-          const label = (isObj ? city.label : typeof city === 'string' ? city : '').trim()
-          if (!label) continue
-          const key = label.toLowerCase()
-          if (seen.has(key)) continue
-          seen.add(key)
-          result.push({ label, context })
+/**
+ * Categorizes visible navigation cities into:
+ * - primaryCities: cities in the selected Country/State
+ * - regionCities: cities in other countries/states of the same Region/Continent
+ * - otherCities: cities in all other regions/continents
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function getCategorizedCities(navMenu, region, state, country) {
+  if (!Array.isArray(navMenu) || navMenu.length === 0) {
+    return { primaryCities: [], regionCities: [], otherCities: [] }
+  }
+
+  const targetLocation = norm(region) === 'india' ? state : country
+  const regionContinents = getNavContinentsForRegion(navMenu, region)
+  const regionContinentSet = new Set(regionContinents)
+
+  const primaryCities = []
+  const regionCities = []
+  const otherCities = []
+  const seenPrimary = new Set()
+  const seenRegion = new Set()
+  const seenOther = new Set()
+
+  // 1. Collect primary & same-region cities
+  for (const cont of regionContinents) {
+    if (!Array.isArray(cont?.countries)) continue
+    for (const c of cont.countries) {
+      if (c.visible === false) continue
+      const cName = (c.name || '').trim()
+      const cities = extractVisibleCities(c)
+      const isPrimary = Boolean(targetLocation) && matchesLocation(cName, targetLocation)
+
+      for (const label of cities) {
+        const key = norm(label)
+        if (isPrimary) {
+          if (!seenPrimary.has(key)) {
+            seenPrimary.add(key)
+            primaryCities.push(label)
+          }
+        } else if (!seenPrimary.has(key) && !seenRegion.has(key)) {
+          seenRegion.add(key)
+          regionCities.push({ label, context: cName })
         }
       }
     }
   }
 
-  return result
+  // 2. Collect cities from other regions/continents (used when searching)
+  for (const rootItem of navMenu) {
+    if (!Array.isArray(rootItem?.continents)) continue
+    for (const cont of rootItem.continents) {
+      if (regionContinentSet.has(cont)) continue
+      if (!Array.isArray(cont?.countries)) continue
+      for (const c of cont.countries) {
+        if (c.visible === false) continue
+        const cName = (c.name || '').trim()
+        for (const label of extractVisibleCities(c)) {
+          const key = norm(label)
+          if (!seenPrimary.has(key) && !seenRegion.has(key) && !seenOther.has(key)) {
+            seenOther.add(key)
+            otherCities.push({ label, context: cName })
+          }
+        }
+      }
+    }
+  }
+
+  return { primaryCities, regionCities, otherCities }
 }
 
 export default function CitySelector({
   selectedCities = [],
   onChange,
-  suggestedCities = [],
-  allNavCities = []
+  region = '',
+  locationLabel = '',
+  primaryCities = [],
+  regionCities = [],
+  otherCities = [],
 }) {
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
@@ -136,23 +246,60 @@ export default function CitySelector({
   }
 
   const q = query.trim().toLowerCase()
-  const suggestedSet = new Set(suggestedCities.map((c) => c.toLowerCase()))
 
-  const filteredSuggested = suggestedCities.filter((c) =>
-    !q || c.toLowerCase().includes(q)
+  const filteredPrimary = primaryCities.filter((c) => !q || c.toLowerCase().includes(q))
+  const filteredRegion = regionCities.filter(
+    (item) => !q || item.label.toLowerCase().includes(q) || item.context.toLowerCase().includes(q)
   )
-
-  const filteredOther = allNavCities.filter(
-    (item) =>
-      !suggestedSet.has(item.label.toLowerCase()) &&
-      (!q || item.label.toLowerCase().includes(q) || item.context.toLowerCase().includes(q))
-  )
+  // Soft hierarchy: hide other continents unless the user is actively searching
+  const filteredOther = q
+    ? otherCities.filter(
+        (item) => item.label.toLowerCase().includes(q) || item.context.toLowerCase().includes(q)
+      )
+    : []
 
   const hasExactMatch =
     q.length > 0 &&
-    (suggestedCities.some((c) => c.toLowerCase() === q) ||
-      allNavCities.some((item) => item.label.toLowerCase() === q) ||
+    (primaryCities.some((c) => c.toLowerCase() === q) ||
+      regionCities.some((item) => item.label.toLowerCase() === q) ||
+      otherCities.some((item) => item.label.toLowerCase() === q) ||
       selectedCities.some((c) => c.toLowerCase() === q))
+
+  const renderOptionRow = (label, context, keyPrefix) => {
+    const active = isSelected(label)
+    return (
+      <button
+        key={`${keyPrefix}-${label}`}
+        type="button"
+        role="option"
+        aria-selected={active}
+        onClick={() => toggleCity(label)}
+        className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+          active
+            ? 'bg-amber-50 text-amber-900 font-semibold'
+            : 'text-stone-700 hover:bg-stone-50'
+        }`}
+      >
+        <span className="inline-flex items-center gap-2 min-w-0">
+          <span
+            className={`w-4 h-4 rounded flex items-center justify-center text-[10px] border shrink-0 ${
+              active
+                ? 'bg-amber-600 border-amber-600 text-white'
+                : 'border-stone-300 bg-white text-transparent'
+            }`}
+          >
+            ✓
+          </span>
+          <span className="truncate">{label}</span>
+        </span>
+        {active ? (
+          <span className="text-[10px] font-semibold text-amber-700 shrink-0">Selected</span>
+        ) : context ? (
+          <span className="text-[10px] text-stone-400 shrink-0">{context}</span>
+        ) : null}
+      </button>
+    )
+  }
 
   return (
     <div ref={containerRef} className="md:col-span-2 relative">
@@ -211,7 +358,8 @@ export default function CitySelector({
               e.preventDefault()
               if (query.trim()) {
                 const exact =
-                  filteredSuggested.find((c) => c.toLowerCase() === q) ||
+                  filteredPrimary.find((c) => c.toLowerCase() === q) ||
+                  filteredRegion.find((item) => item.label.toLowerCase() === q)?.label ||
                   filteredOther.find((item) => item.label.toLowerCase() === q)?.label
                 if (exact) {
                   toggleCity(exact)
@@ -260,85 +408,32 @@ export default function CitySelector({
           aria-multiselectable="true"
           className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-stone-200 rounded-xl shadow-lg max-h-60 overflow-y-auto p-1.5 space-y-1"
         >
-          {filteredSuggested.length > 0 && (
+          {filteredPrimary.length > 0 && (
             <div>
               <div className="px-2 py-1 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
-                Suggested for Destination
+                {locationLabel ? `Cities in ${locationLabel}` : 'Suggested for Destination'}
               </div>
-              {filteredSuggested.map((city) => {
-                const active = isSelected(city)
-                return (
-                  <button
-                    key={`sug-${city}`}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onClick={() => toggleCity(city)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-amber-50 text-amber-900 font-semibold'
-                        : 'text-stone-700 hover:bg-stone-50'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <span
-                        className={`w-4 h-4 rounded flex items-center justify-center text-[10px] border ${
-                          active
-                            ? 'bg-amber-600 border-amber-600 text-white'
-                            : 'border-stone-300 bg-white text-transparent'
-                        }`}
-                      >
-                        ✓
-                      </span>
-                      <span>{city}</span>
-                    </span>
-                    {active && (
-                      <span className="text-[10px] font-semibold text-amber-700">Selected</span>
-                    )}
-                  </button>
-                )
-              })}
+              {filteredPrimary.map((city) => renderOptionRow(city, '', 'pri'))}
+            </div>
+          )}
+
+          {filteredRegion.length > 0 && (
+            <div>
+              <div className="px-2 py-1 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
+                {filteredPrimary.length > 0
+                  ? `Other in ${region || 'Region'}`
+                  : `Cities in ${region || 'Region'}`}
+              </div>
+              {filteredRegion.map(({ label, context }) => renderOptionRow(label, context, 'reg'))}
             </div>
           )}
 
           {filteredOther.length > 0 && (
             <div>
               <div className="px-2 py-1 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
-                {filteredSuggested.length > 0 ? 'All Other Destinations' : 'All Destinations'}
+                Other Continents
               </div>
-              {filteredOther.map(({ label, context }) => {
-                const active = isSelected(label)
-                return (
-                  <button
-                    key={`all-${label}`}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onClick={() => toggleCity(label)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-amber-50 text-amber-900 font-semibold'
-                        : 'text-stone-700 hover:bg-stone-50'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-4 h-4 rounded flex items-center justify-center text-[10px] border shrink-0 ${
-                          active
-                            ? 'bg-amber-600 border-amber-600 text-white'
-                            : 'border-stone-300 bg-white text-transparent'
-                        }`}
-                      >
-                        ✓
-                      </span>
-                      <span className="truncate">{label}</span>
-                    </span>
-                    {context && (
-                      <span className="text-[10px] text-stone-400 shrink-0">{context}</span>
-                    )}
-                  </button>
-                )
-              })}
+              {filteredOther.map(({ label, context }) => renderOptionRow(label, context, 'oth'))}
             </div>
           )}
 
@@ -353,11 +448,14 @@ export default function CitySelector({
             </button>
           )}
 
-          {filteredSuggested.length === 0 && filteredOther.length === 0 && !query.trim() && (
-            <div className="px-3 py-2.5 text-xs text-stone-400 text-center">
-              Type a city name to search or add a custom city.
-            </div>
-          )}
+          {filteredPrimary.length === 0 &&
+            filteredRegion.length === 0 &&
+            filteredOther.length === 0 &&
+            !query.trim() && (
+              <div className="px-3 py-2.5 text-xs text-stone-400 text-center">
+                Type a city name to search or add a custom city.
+              </div>
+            )}
         </div>
       )}
     </div>

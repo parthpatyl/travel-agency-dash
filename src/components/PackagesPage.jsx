@@ -12,7 +12,7 @@ import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import CurrencySegmentedControl from './CurrencySegmentedControl'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 import OptimizedImage from './OptimizedImage'
-import CitySelector, { getSuggestedCitiesFromNav, getAllNavCitiesWithContext } from './CitySelector'
+import CitySelector, { getCategorizedCities, getMergedCountriesForRegion } from './CitySelector'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2192,7 +2192,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           >
                             <option value="">Select state...</option>
-                            {INDIAN_STATES.map((st) => (
+                            {getMergedCountriesForRegion(navigationMenu, 'India', INDIAN_STATES).map((st) => (
                               <option key={st} value={st}>{st}</option>
                             ))}
                           </select>
@@ -2209,7 +2209,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           >
                             <option value="">Select country...</option>
-                            {(CONTINENT_COUNTRIES[pkgRegion] || []).map((c) => (
+                            {getMergedCountriesForRegion(navigationMenu, pkgRegion, CONTINENT_COUNTRIES[pkgRegion] || []).map((c) => (
                               <option key={c} value={c}>{c}</option>
                             ))}
                             <option value="__other__">Other / Custom...</option>
@@ -2241,13 +2241,18 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       <CitySelector
                         selectedCities={pkgCities}
                         onChange={setPkgCities}
-                        suggestedCities={getSuggestedCitiesFromNav(
+                        region={pkgRegion}
+                        locationLabel={
+                          pkgRegion === 'India'
+                            ? pkgState
+                            : (pkgCountry === '__other__' ? pkgCustomCountry : pkgCountry)
+                        }
+                        {...getCategorizedCities(
                           navigationMenu,
                           pkgRegion,
                           pkgState,
                           pkgCountry === '__other__' ? pkgCustomCountry : pkgCountry
                         )}
-                        allNavCities={getAllNavCitiesWithContext(navigationMenu)}
                       />
                       {!bespokeMode && (
                         <div>
@@ -3199,7 +3204,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                             >
                               <option value="">Select state...</option>
-                              {INDIAN_STATES.map((st) => (
+                              {getMergedCountriesForRegion(navigationMenu, 'India', INDIAN_STATES).map((st) => (
                                 <option key={st} value={st}>{st}</option>
                               ))}
                             </select>
@@ -3216,7 +3221,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                               className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                             >
                               <option value="">Select country...</option>
-                              {(CONTINENT_COUNTRIES[editPkgRegion] || []).map((c) => (
+                              {getMergedCountriesForRegion(navigationMenu, editPkgRegion, CONTINENT_COUNTRIES[editPkgRegion] || []).map((c) => (
                                 <option key={c} value={c}>{c}</option>
                               ))}
                               <option value="__other__">Other / Custom...</option>
@@ -3248,13 +3253,18 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         <CitySelector
                           selectedCities={editPkgCities}
                           onChange={setEditPkgCities}
-                          suggestedCities={getSuggestedCitiesFromNav(
+                          region={editPkgRegion}
+                          locationLabel={
+                            editPkgRegion === 'India'
+                              ? editPkgState
+                              : (editPkgCountry === '__other__' ? editPkgCustomCountry : editPkgCountry)
+                          }
+                          {...getCategorizedCities(
                             navigationMenu,
                             editPkgRegion,
                             editPkgState,
                             editPkgCountry === '__other__' ? editPkgCustomCountry : editPkgCountry
                           )}
-                          allNavCities={getAllNavCitiesWithContext(navigationMenu)}
                         />
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Total Allotment Slots <span className="text-rose-500">*</span></label>
