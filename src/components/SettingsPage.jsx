@@ -205,6 +205,82 @@ export default function SettingsPage({
     e.target.value = ''
   }
 
+  const handleHeroVideoUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 50 * 1024 * 1024) {
+      if (addNotification) addNotification('Video must be under 50MB', 'error')
+      e.target.value = ''
+      return
+    }
+    const formData = new FormData()
+    formData.append('video', file)
+    try {
+      if (addNotification) addNotification('Uploading hero video...', 'info')
+      const token = localStorage.getItem('kraft_token')
+      const response = await fetch(`${API_URL}/api/upload/video`, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        method: 'POST',
+        body: formData
+      })
+      if (!response.ok) {
+        const errData = await response.json()
+        throw new Error(errData.error || 'Failed to upload video')
+      }
+      const data = await response.json()
+      const uploadedUrl = data.videoUrl || data.imageUrl || data.fullUrl
+      setSettings(prev => ({
+        ...prev,
+        heroSection: {
+          ...(prev?.heroSection || {}),
+          mediaType: 'video',
+          videoUrl: uploadedUrl
+        }
+      }))
+      if (addNotification) addNotification('Hero video uploaded!', 'success')
+    } catch (err) {
+      if (addNotification) addNotification(err.message || 'Hero video upload failed', 'error')
+    }
+    e.target.value = ''
+  }
+
+  const handleHeroPosterUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) {
+      if (addNotification) addNotification('Poster image must be under 5MB', 'error')
+      e.target.value = ''
+      return
+    }
+    const formData = new FormData()
+    formData.append('image', file)
+    try {
+      if (addNotification) addNotification('Uploading poster image...', 'info')
+      const token = localStorage.getItem('kraft_token')
+      const response = await fetch(`${API_URL}/api/upload`, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        method: 'POST',
+        body: formData
+      })
+      if (!response.ok) {
+        const errData = await response.json()
+        throw new Error(errData.error || 'Failed to upload poster image')
+      }
+      const data = await response.json()
+      setSettings(prev => ({
+        ...prev,
+        heroSection: {
+          ...(prev?.heroSection || {}),
+          videoPoster: data.imageUrl
+        }
+      }))
+      if (addNotification) addNotification('Poster image uploaded!', 'success')
+    } catch (err) {
+      if (addNotification) addNotification(err.message || 'Poster upload failed', 'error')
+    }
+    e.target.value = ''
+  }
+
   const handleRemoveCarouselSlide = (index) => {
     const currentSlides = Array.isArray(heroSection.bgImages) ? [...heroSection.bgImages] : []
     const updated = currentSlides.filter((_, idx) => idx !== index)
@@ -833,6 +909,15 @@ export default function SettingsPage({
     if (JSON.stringify(c.bgImages || []) !== JSON.stringify(b.bgImages || [])) {
       diffs.push({ label: 'Hero Carousel Slides', oldVal: `${(b.bgImages || []).length} slides`, newVal: `${(c.bgImages || []).length} slides` })
     }
+    if ((c.mediaType || 'image') !== (b.mediaType || 'image')) {
+      diffs.push({ label: 'Hero Media Mode', oldVal: b.mediaType || 'image', newVal: c.mediaType || 'image' })
+    }
+    if ((c.videoUrl || '') !== (b.videoUrl || '')) {
+      diffs.push({ label: 'Hero Video URL', oldVal: b.videoUrl, newVal: c.videoUrl })
+    }
+    if ((c.videoPoster || '') !== (b.videoPoster || '')) {
+      diffs.push({ label: 'Hero Video Poster', oldVal: b.videoPoster, newVal: c.videoPoster })
+    }
     const cStats = c.stats || []
     const bStats = b.stats || []
     cStats.forEach((st, idx) => {
@@ -1317,6 +1402,122 @@ export default function SettingsPage({
 
             <div className="space-y-4">
               {/* Unified Hero Slides & Imagery Manager */}
+              {/* Background Media Mode Toggle */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-stone-50 border border-stone-200 rounded-xl">
+                <div>
+                  <span className="block text-xs font-bold text-stone-800">Hero Background Type</span>
+                  <span className="text-[11px] text-stone-400">Choose between an image carousel or a silent looping ambient video.</span>
+                </div>
+                <div className="inline-flex rounded-lg bg-white border border-stone-200 p-1 shrink-0" role="radiogroup" aria-label="Hero Background Type">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={(heroSection.mediaType || 'image') === 'image'}
+                    onClick={() => updateHeroField('mediaType', 'image')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      (heroSection.mediaType || 'image') === 'image'
+                        ? 'bg-amber-600 text-white shadow-2xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    Image Carousel
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={heroSection.mediaType === 'video'}
+                    onClick={() => updateHeroField('mediaType', 'video')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      heroSection.mediaType === 'video'
+                        ? 'bg-amber-600 text-white shadow-2xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    Background Video
+                  </button>
+                </div>
+              </div>
+
+              {heroSection.mediaType === 'video' ? (
+                <div className="space-y-4 p-4 bg-stone-50/70 border border-stone-200 rounded-xl">
+                  {/* Video URL + Upload */}
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                      <div>
+                        <label className="block text-xs font-bold text-stone-700">Background Video (MP4 / WebM)</label>
+                        <p className="text-[11px] text-stone-400">Plays silently in a continuous loop behind the hero headline.</p>
+                      </div>
+                      <label className="inline-flex items-center px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors shrink-0">
+                        Upload Video (Max 50MB)
+                        <input type="file" accept="video/mp4,video/webm" onChange={handleHeroVideoUpload} className="hidden" />
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={heroSection.videoUrl || ''}
+                        onChange={(e) => updateHeroField('videoUrl', e.target.value)}
+                        placeholder="https://ik.imagekit.io/.../hero.mp4"
+                        className="flex-1 bg-white border border-stone-200 focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-stone-800 outline-none"
+                      />
+                      {heroSection.videoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => updateHeroField('videoUrl', '')}
+                          className="px-3 py-2 bg-white border border-stone-200 hover:bg-rose-50 text-rose-600 rounded-lg text-xs font-semibold cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {heroSection.videoUrl && (
+                      <div className="mt-3 rounded-xl overflow-hidden border border-stone-200 bg-stone-900 h-44">
+                        <video
+                          src={heroSection.videoUrl}
+                          poster={heroSection.videoPoster || undefined}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Poster Image URL + Upload */}
+                  <div className="pt-3 border-t border-stone-200/80">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                      <div>
+                        <label className="block text-xs font-bold text-stone-700">Poster / Fallback Image</label>
+                        <p className="text-[11px] text-stone-400">Shown while the video loads or when reduced motion is enabled.</p>
+                      </div>
+                      <label className="inline-flex items-center px-3 py-1.5 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors shrink-0">
+                        Upload Poster Image
+                        <input type="file" accept="image/*" onChange={handleHeroPosterUpload} className="hidden" />
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={heroSection.videoPoster || ''}
+                        onChange={(e) => updateHeroField('videoPoster', e.target.value)}
+                        placeholder="https://ik.imagekit.io/.../poster.webp (optional)"
+                        className="flex-1 bg-white border border-stone-200 focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-stone-800 outline-none"
+                      />
+                      {heroSection.videoPoster && (
+                        <button
+                          type="button"
+                          onClick={() => updateHeroField('videoPoster', '')}
+                          className="px-3 py-2 bg-white border border-stone-200 hover:bg-rose-50 text-rose-600 rounded-lg text-xs font-semibold cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div>
@@ -1399,6 +1600,7 @@ export default function SettingsPage({
                   </div>
                 )}
               </div>
+              )}
 
               {/* Title Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
