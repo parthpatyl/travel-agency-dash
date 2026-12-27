@@ -46,6 +46,103 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [showForm, previewSlides, deleteTarget])
 
+  // 9:16 Review Videos state (dashboard upload-only)
+  const [reviewVideos, setReviewVideos] = useState([])
+  const [loadingVideos, setLoadingVideos] = useState(true)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
+  const [videoGuestName, setVideoGuestName] = useState('')
+  const [videoCaption, setVideoCaption] = useState('')
+
+  useEffect(() => {
+    let active = true
+    fetch(`${API_URL}/api/testimonials/videos`)
+      .then((res) => (res.ok ? res.json() : { videos: [] }))
+      .then((data) => {
+        if (active && Array.isArray(data?.videos)) setReviewVideos(data.videos)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingVideos(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const persistReviewVideos = async (nextVideos) => {
+    setReviewVideos(nextVideos)
+    try {
+      const token = localStorage.getItem('kraft_token')
+      const res = await fetch(`${API_URL}/api/testimonials/videos`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ videos: nextVideos })
+      })
+      if (!res.ok) throw new Error('Failed to save review videos')
+      const data = await res.json()
+      if (Array.isArray(data?.videos)) setReviewVideos(data.videos)
+      if (addNotification) addNotification('Review videos updated', 'success')
+    } catch (err) {
+      if (addNotification) addNotification(err.message || 'Failed to save review videos', 'error')
+    }
+  }
+
+  const handleUploadReviewVideo = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 50 * 1024 * 1024) {
+      if (addNotification) addNotification('Video must be under 50MB', 'error')
+      e.target.value = ''
+      return
+    }
+    setUploadingVideo(true)
+    const formData = new FormData()
+    formData.append('video', file)
+    try {
+      if (addNotification) addNotification('Uploading 9:16 review video...', 'info')
+      const token = localStorage.getItem('kraft_token')
+      const res = await fetch(`${API_URL}/api/upload/video`, {
+        method: 'POST',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        body: formData
+      })
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.error || 'Failed to upload video')
+      }
+      const data = await res.json()
+      const videoUrl = data.videoUrl || data.imageUrl || data.fullUrl
+      const newItem = {
+        id: `rv-${Date.now()}`,
+        videoUrl,
+        posterUrl: '',
+        guestName: videoGuestName.trim(),
+        caption: videoCaption.trim()
+      }
+      await persistReviewVideos([...reviewVideos, newItem])
+      setVideoGuestName('')
+      setVideoCaption('')
+    } catch (err) {
+      if (addNotification) addNotification(err.message || 'Video upload failed', 'error')
+    } finally {
+      setUploadingVideo(false)
+      e.target.value = ''
+    }
+  }
+
+  const handleMoveReviewVideo = (idx, targetIdx) => {
+    if (targetIdx < 0 || targetIdx >= reviewVideos.length) return
+    const next = [...reviewVideos]
+    const [moved] = next.splice(idx, 1)
+    next.splice(targetIdx, 0, moved)
+    persistReviewVideos(next)
+  }
+
+  const handleDeleteReviewVideo = (id) => {
+    persistReviewVideos(reviewVideos.filter((v) => v.id !== id))
+  }
+
   // Stats management state
   const [stats, setStats] = useState({ tripsCrafted: '500+', satisfaction: '98%', destinations: '50+' })
   const [statsForm, setStatsForm] = useState({ tripsCrafted: '', satisfaction: '', destinations: '' })
@@ -518,6 +615,115 @@ export default function TestimonialsPage({ testimonials, setTestimonials, addNot
             </div>
           )
         })}
+      </div>
+
+      {/* 9:16 Video Testimonials / Reels Section (Upload via Dashboard Only) */}
+      <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-stone-900">9:16 Video Testimonials / Reels</h3>
+            <p className="text-xs text-stone-500 mt-0.5">
+              Upload vertical 9:16 MP4 or WebM videos (max 50MB). Displayed as an auto-playing muted carousel below written reviews.
+            </p>
+          </div>
+          {canWriteTestimonial && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={videoGuestName}
+                onChange={(e) => setVideoGuestName(e.target.value)}
+                placeholder="Guest name (optional)"
+                className="bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-stone-800 outline-none w-40"
+              />
+              <input
+                type="text"
+                value={videoCaption}
+                onChange={(e) => setVideoCaption(e.target.value)}
+                placeholder="Trip / caption (optional)"
+                className="bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-stone-800 outline-none w-48"
+              />
+              <label className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white transition-colors shrink-0 ${
+                uploadingVideo ? 'bg-amber-400 cursor-wait' : 'bg-amber-600 hover:bg-amber-500 cursor-pointer'
+              }`}>
+                <span>{uploadingVideo ? 'Uploading...' : '+ Upload 9:16 Video'}</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm"
+                  disabled={uploadingVideo}
+                  onChange={handleUploadReviewVideo}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+
+        {loadingVideos ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((n) => (
+              <div key={n} className="aspect-[9/16] rounded-2xl bg-stone-100 animate-pulse border border-stone-200" />
+            ))}
+          </div>
+        ) : reviewVideos.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {reviewVideos.map((vid, idx) => (
+              <div key={vid.id} className="bg-stone-50 border border-stone-200 rounded-2xl p-2 flex flex-col gap-2">
+                <div className="relative aspect-[9/16] rounded-xl overflow-hidden bg-stone-900">
+                  <video
+                    src={vid.videoUrl}
+                    poster={vid.posterUrl || undefined}
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {(vid.guestName || vid.caption) && (
+                  <div className="px-1">
+                    {vid.guestName && <p className="text-xs font-bold text-stone-800 truncate">{vid.guestName}</p>}
+                    {vid.caption && <p className="text-[11px] text-stone-500 truncate">{vid.caption}</p>}
+                  </div>
+                )}
+                {canWriteTestimonial && (
+                  <div className="flex items-center justify-between gap-1 pt-1 border-t border-stone-200/70">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveReviewVideo(idx, idx - 1)}
+                        className="px-2 py-1 bg-white border border-stone-200 rounded text-[11px] font-bold text-stone-600 disabled:opacity-30 cursor-pointer"
+                        title="Move Left"
+                      >
+                        &larr;
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === reviewVideos.length - 1}
+                        onClick={() => handleMoveReviewVideo(idx, idx + 1)}
+                        className="px-2 py-1 bg-white border border-stone-200 rounded text-[11px] font-bold text-stone-600 disabled:opacity-30 cursor-pointer"
+                        title="Move Right"
+                      >
+                        &rarr;
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReviewVideo(vid.id)}
+                      className="px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-6 border-2 border-dashed border-stone-200 rounded-xl text-center bg-stone-50/50">
+            <p className="text-xs text-stone-500">No 9:16 review videos uploaded yet. The customer site displays 9:16 skeleton placeholders until you upload.</p>
+          </div>
+        )}
       </div>
 
       {/* Add / Edit Modal */}
