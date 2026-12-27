@@ -1347,52 +1347,56 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                     }`}
                 >
                   <div>
-                    {/* Header: base price, region tag and High Demand badge */}
-                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2 min-w-0">
+                    {/* Header: badges, quick toggles, and price summary */}
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span className="px-2 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-stone-100 text-stone-600 border border-stone-200">
+                        <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-stone-100 text-stone-700 border border-stone-200">
                           {pkg.region}{(pkg.country || pkg.state) ? ` · ${pkg.country || pkg.state}` : ''}
                         </span>
-                        {isHighDemand && (
-                          <span className="px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-rose-50 text-rose-700 border border-rose-200 animate-pulse flex items-center gap-0.5">
-                            <span>🔥</span>
-                            <span>High Demand</span>
+                        {pkg.year && (
+                          <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-stone-900 text-amber-300 border border-stone-800">
+                            {pkg.year}
                           </span>
                         )}
-                        {pkg.isPublished === false && (
-                          <span className="px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase rounded bg-stone-200 text-stone-700 border border-stone-300">
-                            Hidden
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={(e) => handleToggleVisibility(pkg, e)}
-                          title={pkg.isPublished === false ? 'Republish to live site' : 'Hide from live site'}
-                          className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
-                            pkg.isPublished === false
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-stone-50 text-stone-500 border-stone-200 hover:text-stone-800 hover:bg-stone-100'
-                          }`}
-                        >
-                          {pkg.isPublished === false ? 'Republish' : 'Hide'}
-                        </button>
                         <button
                           type="button"
                           onClick={(e) => handleToggleHighDemand(pkg, e)}
                           title={isHighDemand ? 'Remove High Demand flag' : 'Mark as High Demand'}
-                          className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded border transition-colors ${
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
                             isHighDemand
-                              ? 'bg-amber-100 text-amber-800 border-amber-300'
-                              : 'bg-stone-50 text-stone-400 border-stone-200 hover:text-stone-700 hover:bg-stone-100'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                              : 'bg-stone-50 text-stone-500 border-stone-200 hover:text-stone-800 hover:bg-stone-100'
                           }`}
                         >
                           {isHighDemand ? '🔥 High Demand' : '+ High Demand'}
                         </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleVisibility(pkg, e)}
+                          title={pkg.isPublished === false ? 'Republish to live site' : 'Hide from live site'}
+                          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                            pkg.isPublished === false
+                              ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                              : 'bg-stone-50 text-stone-500 border-stone-200 hover:text-stone-800 hover:bg-stone-100'
+                          }`}
+                        >
+                          {pkg.isPublished === false ? 'Hidden · Republish' : 'Hide'}
+                        </button>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-stone-400 bg-stone-50 px-2 py-1 rounded border border-stone-100/60 max-w-full shrink-0">
-                        <span className="text-xs font-bold text-stone-800 mr-0.5">{formatCurrency(pkg.basePrice, pkg.currency)}</span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-stone-400 bg-stone-50 px-2.5 py-1 rounded-full border border-stone-200/70 max-w-full shrink-0">
+                        <span className="text-xs font-bold text-stone-800">{formatCurrency(pkg.basePrice, pkg.currency)}</span>
+                        {pkg.compareAtPrice > 0 && pkg.basePrice > 0 && pkg.compareAtPrice > pkg.basePrice && (
+                          <>
+                            <span className="text-[10px] text-stone-400 line-through">
+                              {formatCurrency(pkg.compareAtPrice, pkg.currency)}
+                            </span>
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full">
+                              {Math.round(((pkg.compareAtPrice - pkg.basePrice) / pkg.compareAtPrice) * 100)}% OFF
+                            </span>
+                          </>
+                        )}
                         {pkg.costPrice > 0 && (
-                          <span className="text-[9px] text-emerald-600 font-bold ml-0.5">
+                          <span className="text-[10px] text-emerald-600 font-bold">
                             +{Math.round((pkg.basePrice - pkg.costPrice) / pkg.costPrice * 100)}%
                           </span>
                         )}
