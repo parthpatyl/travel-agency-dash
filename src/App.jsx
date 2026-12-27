@@ -1717,7 +1717,7 @@ function App() {
         </header>
 
         {/* Main Content Render Block based on activeTab */}
-        <div className={`p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 flex-1 w-full mx-auto animate-in fade-in duration-300 ${activeTab === 'groupDepartures' ? 'max-w-none px-6 sm:px-10 lg:px-16' : activeTab === 'enquiries' ? 'max-w-none px-4 sm:px-6 lg:px-6' : 'max-w-7xl'}`}>
+        <div className="p-4 sm:p-5 lg:p-6 space-y-5 sm:space-y-6 flex-1 w-full max-w-none mx-auto animate-in fade-in duration-300">
           <CriticalAlertBanner
             alerts={[
               ...(serverStatus.online === false && !dismissedCriticalIds.includes('server-offline')
