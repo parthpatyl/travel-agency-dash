@@ -112,7 +112,8 @@ describe('CitySelector smart categorization', () => {
       />
     )
 
-    const input = screen.getByPlaceholderText('Search or add cities...')
+    const input = screen.getByPlaceholderText('Search or select a city...')
+    expect(screen.getByText('Selected cities will appear here')).toBeInTheDocument()
     fireEvent.focus(input)
 
     expect(screen.getByText('Hanoi')).toBeInTheDocument()
@@ -127,5 +128,24 @@ describe('CitySelector smart categorization', () => {
     fireEvent.change(input, { target: { value: 'Da Nang' } })
     fireEvent.click(screen.getByText(/Add “Da Nang”/i))
     expect(onChange).toHaveBeenCalledWith(['Da Nang'])
+  })
+
+  it('renders selected tokens in dashed panel and removes on token click', () => {
+    const onChange = vi.fn()
+    render(
+      <CitySelector
+        selectedCities={['Hanoi', 'Bangkok']}
+        onChange={onChange}
+        region="Asia"
+        locationLabel="Vietnam"
+        primaryCities={['Hanoi']}
+        regionCities={[{ label: 'Bangkok', context: 'Thailand' }]}
+        otherCities={[]}
+      />
+    )
+
+    const tokenBtn = screen.getByRole('button', { name: 'Remove Hanoi' })
+    fireEvent.click(tokenBtn)
+    expect(onChange).toHaveBeenCalledWith(['Bangkok'])
   })
 })

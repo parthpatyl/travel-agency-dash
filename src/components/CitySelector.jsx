@@ -302,162 +302,172 @@ export default function CitySelector({
   }
 
   return (
-    <div ref={containerRef} className="md:col-span-2 relative">
-      <div className="flex items-center justify-between gap-2 mb-1">
+    <div ref={containerRef} className="md:col-span-2">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
           Cities Covered
         </label>
-        {selectedCities.length > 0 && (
-          <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
-            {selectedCities.length} selected
-          </span>
-        )}
+        <span className="text-[10px] text-stone-400">
+          {selectedCities.length > 0
+            ? `${selectedCities.length} selected · click a token to remove`
+            : 'Select from dropdown or type a custom city'}
+        </span>
       </div>
 
-      {/* Unified Combobox Input + Capsules */}
-      <div
-        onClick={() => {
-          setIsOpen(true)
-          inputRef.current?.focus()
-        }}
-        className={`w-full min-h-[42px] bg-stone-50 border rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 cursor-text transition-colors ${
-          isOpen ? 'border-amber-500 bg-white ring-2 ring-amber-500/15' : 'border-stone-200 hover:border-stone-300'
-        }`}
-      >
-        {selectedCities.map((city) => (
-          <span
-            key={city}
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-amber-50 border border-amber-300/80 text-stone-800 rounded-full text-xs font-medium"
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+        {/* Left: Searchable Dropdown Trigger + Popover */}
+        <div className="md:col-span-5 relative">
+          <div
+            onClick={() => {
+              setIsOpen(true)
+              inputRef.current?.focus()
+            }}
+            className={`w-full bg-white border-b-2 rounded-t-lg px-2.5 py-2 flex items-center gap-2 cursor-text transition-colors ${
+              isOpen
+                ? 'border-amber-600 bg-amber-50/20'
+                : 'border-stone-300 hover:border-stone-400'
+            }`}
           >
-            <span>{city}</span>
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onFocus={() => setIsOpen(true)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                if (!isOpen) setIsOpen(true)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  if (query.trim()) {
+                    const exact =
+                      filteredPrimary.find((c) => c.toLowerCase() === q) ||
+                      filteredRegion.find((item) => item.label.toLowerCase() === q)?.label ||
+                      filteredOther.find((item) => item.label.toLowerCase() === q)?.label
+                    if (exact) {
+                      toggleCity(exact)
+                    } else {
+                      addCity(query)
+                    }
+                  }
+                } else if (e.key === 'Escape' && isOpen) {
+                  e.stopPropagation()
+                  setIsOpen(false)
+                }
+              }}
+              placeholder="Search or select a city..."
+              className="flex-1 min-w-0 bg-transparent text-xs text-stone-800 placeholder:text-stone-400 outline-none"
+            />
+
             <button
               type="button"
+              tabIndex={-1}
+              aria-label={isOpen ? 'Close cities dropdown' : 'Open cities dropdown'}
               onClick={(e) => {
                 e.stopPropagation()
-                removeCity(city)
+                setIsOpen((prev) => !prev)
+                if (!isOpen) inputRef.current?.focus()
               }}
-              aria-label={`Remove ${city}`}
-              className="text-stone-400 hover:text-rose-600 font-bold leading-none cursor-pointer ml-0.5"
+              className="text-stone-500 hover:text-stone-800 p-0.5 rounded transition-colors cursor-pointer shrink-0"
             >
-              ×
+              <svg
+                className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
             </button>
-          </span>
-        ))}
+          </div>
 
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onFocus={() => setIsOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            if (!isOpen) setIsOpen(true)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              if (query.trim()) {
-                const exact =
-                  filteredPrimary.find((c) => c.toLowerCase() === q) ||
-                  filteredRegion.find((item) => item.label.toLowerCase() === q)?.label ||
-                  filteredOther.find((item) => item.label.toLowerCase() === q)?.label
-                if (exact) {
-                  toggleCity(exact)
-                } else {
-                  addCity(query)
-                }
-              }
-            } else if (e.key === 'Backspace' && !query && selectedCities.length > 0) {
-              removeCity(selectedCities[selectedCities.length - 1])
-            } else if (e.key === 'Escape' && isOpen) {
-              e.stopPropagation()
-              setIsOpen(false)
-            }
-          }}
-          placeholder={selectedCities.length === 0 ? 'Search or add cities...' : 'Add more...'}
-          className="flex-1 min-w-[130px] bg-transparent text-xs text-stone-800 placeholder:text-stone-400 outline-none py-1"
-        />
-
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={isOpen ? 'Close cities dropdown' : 'Open cities dropdown'}
-          onClick={(e) => {
-            e.stopPropagation()
-            setIsOpen((prev) => !prev)
-            if (!isOpen) inputRef.current?.focus()
-          }}
-          className="text-stone-400 hover:text-stone-700 p-1 rounded-md transition-colors cursor-pointer shrink-0"
-        >
-          <svg
-            className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2.5}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
-      </div>
-
-      {/* Searchable Dropdown List */}
-      {isOpen && (
-        <div
-          role="listbox"
-          aria-multiselectable="true"
-          className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-stone-200 rounded-xl shadow-lg max-h-60 overflow-y-auto p-1.5 space-y-1"
-        >
-          {filteredPrimary.length > 0 && (
-            <div>
-              <div className="px-2 py-1 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
-                {locationLabel ? `Cities in ${locationLabel}` : 'Suggested for Destination'}
-              </div>
-              {filteredPrimary.map((city) => renderOptionRow(city, '', 'pri'))}
-            </div>
-          )}
-
-          {filteredRegion.length > 0 && (
-            <div>
-              <div className="px-2 py-1 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
-                {filteredPrimary.length > 0
-                  ? `Other in ${region || 'Region'}`
-                  : `Cities in ${region || 'Region'}`}
-              </div>
-              {filteredRegion.map(({ label, context }) => renderOptionRow(label, context, 'reg'))}
-            </div>
-          )}
-
-          {filteredOther.length > 0 && (
-            <div>
-              <div className="px-2 py-1 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
-                Other Continents
-              </div>
-              {filteredOther.map(({ label, context }) => renderOptionRow(label, context, 'oth'))}
-            </div>
-          )}
-
-          {query.trim() && !hasExactMatch && (
-            <button
-              type="button"
-              onClick={() => addCity(query)}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-amber-800 bg-amber-50/70 hover:bg-amber-100/80 transition-colors cursor-pointer"
+          {/* Searchable Dropdown List */}
+          {isOpen && (
+            <div
+              role="listbox"
+              aria-multiselectable="true"
+              className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-stone-200 rounded-xl shadow-lg max-h-60 overflow-y-auto p-1.5 space-y-1"
             >
-              <span className="text-amber-600 font-bold">+</span>
-              <span>Add &ldquo;{query.trim()}&rdquo;</span>
-            </button>
-          )}
+              {filteredPrimary.length > 0 && (
+                <div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
+                    {locationLabel ? `Cities in ${locationLabel}` : 'Suggested for Destination'}
+                  </div>
+                  {filteredPrimary.map((city) => renderOptionRow(city, '', 'pri'))}
+                </div>
+              )}
 
-          {filteredPrimary.length === 0 &&
-            filteredRegion.length === 0 &&
-            filteredOther.length === 0 &&
-            !query.trim() && (
-              <div className="px-3 py-2.5 text-xs text-stone-400 text-center">
-                Type a city name to search or add a custom city.
-              </div>
-            )}
+              {filteredRegion.length > 0 && (
+                <div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
+                    {filteredPrimary.length > 0
+                      ? `Other in ${region || 'Region'}`
+                      : `Cities in ${region || 'Region'}`}
+                  </div>
+                  {filteredRegion.map(({ label, context }) => renderOptionRow(label, context, 'reg'))}
+                </div>
+              )}
+
+              {filteredOther.length > 0 && (
+                <div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
+                    Other Continents
+                  </div>
+                  {filteredOther.map(({ label, context }) => renderOptionRow(label, context, 'oth'))}
+                </div>
+              )}
+
+              {query.trim() && !hasExactMatch && (
+                <button
+                  type="button"
+                  onClick={() => addCity(query)}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-amber-800 bg-amber-50/70 hover:bg-amber-100/80 transition-colors cursor-pointer"
+                >
+                  <span className="text-amber-600 font-bold">+</span>
+                  <span>Add &ldquo;{query.trim()}&rdquo;</span>
+                </button>
+              )}
+
+              {filteredPrimary.length === 0 &&
+                filteredRegion.length === 0 &&
+                filteredOther.length === 0 &&
+                !query.trim() && (
+                  <div className="px-3 py-2.5 text-xs text-stone-400 text-center">
+                    Type a city name to search or add a custom city.
+                  </div>
+                )}
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Right: Dashed Floating Token Panel */}
+        <div
+          data-testid="selected-cities-panel"
+          className="md:col-span-7 min-h-[76px] border-2 border-dashed border-stone-300 bg-stone-50/70 rounded-xl p-2.5 flex flex-wrap gap-2 items-start content-start"
+        >
+          {selectedCities.length > 0 ? (
+            selectedCities.map((city) => (
+              <button
+                key={city}
+                type="button"
+                onClick={() => removeCity(city)}
+                aria-label={`Remove ${city}`}
+                title={`Click to remove ${city}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold tracking-wide shadow-2xs transition-colors cursor-pointer"
+              >
+                <span className="text-amber-100 font-bold leading-none">×</span>
+                <span>{city}</span>
+              </button>
+            ))
+          ) : (
+            <span className="text-xs text-stone-400 italic self-center mx-auto py-3">
+              Selected cities will appear here
+            </span>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
