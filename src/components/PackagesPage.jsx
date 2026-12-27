@@ -12,7 +12,7 @@ import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import CurrencySegmentedControl from './CurrencySegmentedControl'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 import OptimizedImage from './OptimizedImage'
-import CitySelector, { getSuggestedCitiesFromNav } from './CitySelector'
+import CitySelector, { getSuggestedCitiesFromNav, getAllNavCitiesWithContext } from './CitySelector'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2247,6 +2247,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           pkgState,
                           pkgCountry === '__other__' ? pkgCustomCountry : pkgCountry
                         )}
+                        allNavCities={getAllNavCitiesWithContext(navigationMenu)}
                       />
                       {!bespokeMode && (
                         <div>
@@ -3253,6 +3254,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             editPkgState,
                             editPkgCountry === '__other__' ? editPkgCustomCountry : editPkgCountry
                           )}
+                          allNavCities={getAllNavCitiesWithContext(navigationMenu)}
                         />
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Total Allotment Slots <span className="text-rose-500">*</span></label>
