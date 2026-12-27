@@ -73,6 +73,43 @@ function YearBadgeSelect({ value, onChange }) {
   )
 }
 
+function CompareAtPriceField({ currency, basePrice, value, onChange, disabled }) {
+  const base = parseFloat(String(basePrice || '').replace(/,/g, '')) || 0
+  const cmp = parseFloat(String(value || '').replace(/,/g, '')) || 0
+  const hasValidDiscount = !disabled && base > 0 && cmp > base
+  const discountPct = hasValidDiscount ? Math.round(((cmp - base) / cmp) * 100) : 0
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+          Strikethrough Price ({currency}) · Optional
+        </label>
+        {hasValidDiscount && (
+          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+            {discountPct}% OFF
+          </span>
+        )}
+      </div>
+      <input
+        type="number"
+        min="0"
+        step="any"
+        disabled={disabled}
+        placeholder={disabled ? 'Disabled for Price on Request' : 'e.g. 42000'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+      />
+      {!disabled && cmp > 0 && cmp <= base && (
+        <p className="text-[10px] text-amber-700 mt-1">
+          Must be higher than retail price to show discount.
+        </p>
+      )}
+    </div>
+  )
+}
+
 function formatZeroPaddedDuration(days, nights) {
   const d = Math.max(1, parseInt(days, 10) || 1)
   const n = nights !== undefined && nights !== '' && !isNaN(parseInt(nights, 10))
@@ -181,6 +218,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgNights, setPkgNights] = useState('4')
   const [pkgCurrency, setPkgCurrency] = useState('INR')
   const [pkgPrice, setPkgPrice] = useState('3000')
+  const [pkgCompareAtPrice, setPkgCompareAtPrice] = useState('')
   const [pkgPriceOnRequest, setPkgPriceOnRequest] = useState(false)
   const [pkgCostPrice, setPkgCostPrice] = useState('')
   const INDIAN_STATES = [
@@ -261,6 +299,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgNights, setEditPkgNights] = useState('4')
   const [editPkgCurrency, setEditPkgCurrency] = useState('INR')
   const [editPkgPrice, setEditPkgPrice] = useState('3000')
+  const [editPkgCompareAtPrice, setEditPkgCompareAtPrice] = useState('')
   const [editPkgPriceOnRequest, setEditPkgPriceOnRequest] = useState(false)
   const [editPkgCostPrice, setEditPkgCostPrice] = useState('')
   const [editPkgRegion, setEditPkgRegion] = useState('Asia')
@@ -557,6 +596,43 @@ function YearBadgeSelect({ value, onChange }) {
       )}
     </div>
   )
+}
+
+function CompareAtPriceField({ currency, basePrice, value, onChange, disabled }) {
+  const base = parseFloat(String(basePrice || '').replace(/,/g, '')) || 0
+  const cmp = parseFloat(String(value || '').replace(/,/g, '')) || 0
+  const hasValidDiscount = !disabled && base > 0 && cmp > base
+  const discountPct = hasValidDiscount ? Math.round(((cmp - base) / cmp) * 100) : 0
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+          Strikethrough Price ({currency}) · Optional
+        </label>
+        {hasValidDiscount && (
+          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+            {discountPct}% OFF
+          </span>
+        )}
+      </div>
+      <input
+        type="number"
+        min="0"
+        step="any"
+        disabled={disabled}
+        placeholder={disabled ? 'Disabled for Price on Request' : 'e.g. 42000'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+      />
+      {!disabled && cmp > 0 && cmp <= base && (
+        <p className="text-[10px] text-amber-700 mt-1">
+          Must be higher than retail price to show discount.
+        </p>
+      )}
+    </div>
+  )
 };
       const token = localStorage.getItem('kraft_token')
       const response = await fetch(`${API_URL}/api/upload`, {
@@ -603,6 +679,7 @@ function YearBadgeSelect({ value, onChange }) {
     const hasPrice = pkg.basePrice != null && Number(pkg.basePrice) > 0
     setEditPkgPriceOnRequest(!hasPrice)
     setEditPkgPrice(hasPrice ? pkg.basePrice.toString() : '')
+    setEditPkgCompareAtPrice(pkg.compareAtPrice != null && Number(pkg.compareAtPrice) > 0 ? String(pkg.compareAtPrice) : '')
     setEditPkgCostPrice(pkg.costPrice != null ? pkg.costPrice.toString() : '')
     const initRegion = pkg.region || 'Asia'
     setEditPkgRegion(initRegion)
@@ -706,6 +783,7 @@ function YearBadgeSelect({ value, onChange }) {
       nights: parseInt(editPkgNights, 10) || 0,
       currency: editPkgCurrency || 'INR',
       basePrice: editPkgPriceOnRequest ? 0 : (parseFloat((editPkgPrice || '').replace(/,/g, '')) || 0),
+      compareAtPrice: !editPkgPriceOnRequest && editPkgCompareAtPrice ? (parseFloat((editPkgCompareAtPrice || '').replace(/,/g, '')) || null) : null,
       costPrice: editPkgCostPrice ? parseFloat((editPkgCostPrice || '').replace(/,/g, '')) : (selectedPackage.costPrice != null ? selectedPackage.costPrice : null),
       region: editPkgRegion,
       state: editPkgRegion === 'India' ? editPkgState : '',
@@ -892,6 +970,7 @@ function YearBadgeSelect({ value, onChange }) {
       nights: parseInt(pkgNights, 10) || 0,
       currency: pkgCurrency || 'INR',
       basePrice: pkgPriceOnRequest ? 0 : (parseFloat((pkgPrice || '').replace(/,/g, '')) || 0),
+      compareAtPrice: !pkgPriceOnRequest && pkgCompareAtPrice ? (parseFloat((pkgCompareAtPrice || '').replace(/,/g, '')) || null) : null,
       costPrice: pkgCostPrice ? parseFloat((pkgCostPrice || '').replace(/,/g, '')) : null,
       region: pkgRegion,
       state: pkgRegion === 'India' ? pkgState : '',
@@ -1002,6 +1081,7 @@ function YearBadgeSelect({ value, onChange }) {
     setPkgNights('4')
     setPkgCurrency('INR')
     setPkgPrice('3000')
+    setPkgCompareAtPrice('')
     setPkgPriceOnRequest(false)
     setPkgCostPrice('')
     setPkgRegion('Asia')
@@ -1927,6 +2007,17 @@ function YearBadgeSelect({ value, onChange }) {
                       <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">Year Badge</span>
                       <span className="font-bold text-stone-800">{selectedPackage.year || 'None'}</span>
                     </div>
+                    {selectedPackage.compareAtPrice > 0 && selectedPackage.basePrice > 0 && selectedPackage.compareAtPrice > selectedPackage.basePrice && (
+                      <div className="p-2.5 bg-emerald-50/60 rounded-xl border border-emerald-200/80 col-span-2">
+                        <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Strikethrough &amp; Discount</span>
+                        <span className="font-bold text-stone-500 line-through mr-2">
+                          {formatCurrency(selectedPackage.compareAtPrice, selectedPackage.currency)}
+                        </span>
+                        <span className="text-xs font-bold text-emerald-700">
+                          {Math.round(((selectedPackage.compareAtPrice - selectedPackage.basePrice) / selectedPackage.compareAtPrice) * 100)}% OFF
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -2203,7 +2294,7 @@ function YearBadgeSelect({ value, onChange }) {
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
                           Base Price ({pkgCurrency}) · Retail {!pkgPriceOnRequest && <span className="text-rose-500">*</span>}
@@ -2219,6 +2310,13 @@ function YearBadgeSelect({ value, onChange }) {
                           className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                         />
                       </div>
+                      <CompareAtPriceField
+                        currency={pkgCurrency}
+                        basePrice={pkgPrice}
+                        value={pkgCompareAtPrice}
+                        onChange={setPkgCompareAtPrice}
+                        disabled={pkgPriceOnRequest}
+                      />
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
                           Cost Price ({pkgCurrency}) · Supplier
@@ -3216,7 +3314,7 @@ function YearBadgeSelect({ value, onChange }) {
                         </label>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
                             Base Price ({editPkgCurrency}) · Retail {!editPkgPriceOnRequest && <span className="text-rose-500">*</span>}
@@ -3233,6 +3331,13 @@ function YearBadgeSelect({ value, onChange }) {
                             className="w-full min-w-0 bg-stone-50 border border-stone-200 focus:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg p-2.5 text-xs text-stone-800 outline-none"
                           />
                         </div>
+                        <CompareAtPriceField
+                          currency={editPkgCurrency}
+                          basePrice={editPkgPrice}
+                          value={editPkgCompareAtPrice}
+                          onChange={setEditPkgCompareAtPrice}
+                          disabled={editPkgPriceOnRequest}
+                        />
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
                             Cost Price ({editPkgCurrency}) · Supplier
