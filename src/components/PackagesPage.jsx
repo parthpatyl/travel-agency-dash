@@ -12,6 +12,7 @@ import { formatCurrency, getCurrencySymbol } from '../utils/currency'
 import CurrencySegmentedControl from './CurrencySegmentedControl'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 import OptimizedImage from './OptimizedImage'
+import CitySelector, { getSuggestedCitiesFromNav } from './CitySelector'
 
 const PrinterIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -160,6 +161,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [pkgState, setPkgState] = useState('')
   const [pkgCountry, setPkgCountry] = useState('')
   const [pkgCustomCountry, setPkgCustomCountry] = useState('')
+  const [pkgCities, setPkgCities] = useState([])
   const isAddingPkgRef = useRef(false)
   const [isAddingPkg, setIsAddingPkg] = useState(false)
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
@@ -219,6 +221,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgState, setEditPkgState] = useState('')
   const [editPkgCountry, setEditPkgCountry] = useState('')
   const [editPkgCustomCountry, setEditPkgCustomCountry] = useState('')
+  const [editPkgCities, setEditPkgCities] = useState([])
   const [editPkgWeatherCity, setEditPkgWeatherCity] = useState('')
   const [editPkgCategory, setEditPkgCategory] = useState('standard')
   const [editPkgSlots, setEditPkgSlots] = useState('15')
@@ -263,6 +266,18 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [specialityCategories, setSpecialityCategories] = useState([])
   const [pkgCategoryIds, setPkgCategoryIds] = useState([])
   const [editPkgCategoryIds, setEditPkgCategoryIds] = useState([])
+  const [navigationMenu, setNavigationMenu] = useState([])
+
+  useEffect(() => {
+    let active = true
+    fetch(`${API_URL}/api/navigation`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (active && Array.isArray(data)) setNavigationMenu(data)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
 
   // Modal Itinerary Day Helpers
   const handleAddPkgFormItineraryDay = (e) => {
@@ -534,6 +549,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setEditPkgCategory(pkg.category || 'standard')
     setEditPkgWeatherCity(pkg.weatherCity || '')
     setEditPkgCategoryIds(pkg.categoryIds || [])
+    setEditPkgCities(Array.isArray(pkg.cities) ? pkg.cities : [])
     setEditPkgFormItinerary(pkg.itinerary || [])
     setEditPkgFormDayNum(((pkg.itinerary || []).length + 1).toString())
     setEditPkgFormDayTitle('')
@@ -616,7 +632,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       itinerary: editPkgFormItinerary,
       isBespoke: editPkgIsBespoke,
       weatherCity: editPkgWeatherCity.trim(),
-      categoryIds: editPkgCategoryIds
+      categoryIds: editPkgCategoryIds,
+      cities: editPkgCities
     }
 
     if (user && !roleHas(user.role, 'write:packages.pricing')) {
@@ -801,7 +818,8 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       exclusions: pkgExclusions,
       isBespoke: bespokeMode,
       weatherCity: pkgWeatherCity.trim(),
-      categoryIds: pkgCategoryIds
+      categoryIds: pkgCategoryIds,
+      cities: pkgCities
     }
 
     isAddingPkgRef.current = true
@@ -895,6 +913,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgState('')
     setPkgCountry('')
     setPkgCustomCountry('')
+    setPkgCities([])
     setPkgWeatherCity('')
     setPkgCategory('standard')
     setPkgSlots('15')
@@ -1766,6 +1785,18 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                     <div className="p-3 bg-white rounded-xl border border-stone-200/80">
                       <h4 className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1.5">Trip Overview</h4>
                       <SmartMarkdown content={selectedPackage.description} className="text-xs text-stone-600 leading-relaxed" />
+                      {Array.isArray(selectedPackage.cities) && selectedPackage.cities.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-stone-100">
+                          {selectedPackage.cities.map((city) => (
+                            <span
+                              key={city}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-stone-100 text-stone-700 border border-stone-200/80 rounded-full text-[11px] font-medium"
+                            >
+                              {city}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2207,6 +2238,16 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                           <option value="event">Events & Festivals</option>
                         </select>
                       </div>
+                      <CitySelector
+                        selectedCities={pkgCities}
+                        onChange={setPkgCities}
+                        suggestedCities={getSuggestedCitiesFromNav(
+                          navigationMenu,
+                          pkgRegion,
+                          pkgState,
+                          pkgCountry === '__other__' ? pkgCustomCountry : pkgCountry
+                        )}
+                      />
                       {!bespokeMode && (
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Total Allotment Slots <span className="text-rose-500">*</span></label>
@@ -3203,6 +3244,16 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                             <option value="event">Events & Festivals</option>
                           </select>
                         </div>
+                        <CitySelector
+                          selectedCities={editPkgCities}
+                          onChange={setEditPkgCities}
+                          suggestedCities={getSuggestedCitiesFromNav(
+                            navigationMenu,
+                            editPkgRegion,
+                            editPkgState,
+                            editPkgCountry === '__other__' ? editPkgCustomCountry : editPkgCountry
+                          )}
+                        />
                         <div>
                           <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Total Allotment Slots <span className="text-rose-500">*</span></label>
                           {editPkgIsBespoke ? (
