@@ -27,6 +27,51 @@ const ShipIcon = ({ className = "w-4 h-4" }) => (
 )
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+const YEAR_BADGE_OPTIONS = ['2025', '2026', '2027', '2028']
+
+function YearBadgeSelect({ value, onChange }) {
+  const isPreset = !value || YEAR_BADGE_OPTIONS.includes(value)
+  const [customMode, setCustomMode] = useState(!isPreset)
+  const selectVal = customMode ? '__custom__' : (value || '')
+
+  return (
+    <div>
+      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+        Year Badge (Optional)
+      </label>
+      <select
+        value={selectVal}
+        onChange={(e) => {
+          const v = e.target.value
+          if (v === '__custom__') {
+            setCustomMode(true)
+            if (YEAR_BADGE_OPTIONS.includes(value)) onChange('')
+          } else {
+            setCustomMode(false)
+            onChange(v)
+          }
+        }}
+        className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+      >
+        <option value="">None</option>
+        {YEAR_BADGE_OPTIONS.map((yr) => (
+          <option key={yr} value={yr}>{yr}</option>
+        ))}
+        <option value="__custom__">Custom...</option>
+      </select>
+      {customMode && (
+        <input
+          type="text"
+          maxLength={20}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="e.g. 2026-27"
+          className="w-full mt-2 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+        />
+      )}
+    </div>
+  )
+}
 
 function formatZeroPaddedDuration(days, nights) {
   const d = Math.max(1, parseInt(days, 10) || 1)
@@ -165,6 +210,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const isAddingPkgRef = useRef(false)
   const [isAddingPkg, setIsAddingPkg] = useState(false)
   const [pkgWeatherCity, setPkgWeatherCity] = useState('')
+  const [pkgYear, setPkgYear] = useState('')
   const [pkgCategory, setPkgCategory] = useState('standard')
   const [pkgSlots, setPkgSlots] = useState('15')
   const [pkgCardImage, setPkgCardImage] = useState('')
@@ -223,6 +269,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
   const [editPkgCustomCountry, setEditPkgCustomCountry] = useState('')
   const [editPkgCities, setEditPkgCities] = useState([])
   const [editPkgWeatherCity, setEditPkgWeatherCity] = useState('')
+  const [editPkgYear, setEditPkgYear] = useState('')
   const [editPkgCategory, setEditPkgCategory] = useState('standard')
   const [editPkgSlots, setEditPkgSlots] = useState('15')
   const [editPkgCardImage, setEditPkgCardImage] = useState('')
@@ -465,7 +512,52 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
 
     try {
       if (addNotification) addNotification('Uploading image...', 'info')
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+const YEAR_BADGE_OPTIONS = ['2025', '2026', '2027', '2028']
+
+function YearBadgeSelect({ value, onChange }) {
+  const isPreset = !value || YEAR_BADGE_OPTIONS.includes(value)
+  const [customMode, setCustomMode] = useState(!isPreset)
+  const selectVal = customMode ? '__custom__' : (value || '')
+
+  return (
+    <div>
+      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+        Year Badge (Optional)
+      </label>
+      <select
+        value={selectVal}
+        onChange={(e) => {
+          const v = e.target.value
+          if (v === '__custom__') {
+            setCustomMode(true)
+            if (YEAR_BADGE_OPTIONS.includes(value)) onChange('')
+          } else {
+            setCustomMode(false)
+            onChange(v)
+          }
+        }}
+        className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+      >
+        <option value="">None</option>
+        {YEAR_BADGE_OPTIONS.map((yr) => (
+          <option key={yr} value={yr}>{yr}</option>
+        ))}
+        <option value="__custom__">Custom...</option>
+      </select>
+      {customMode && (
+        <input
+          type="text"
+          maxLength={20}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="e.g. 2026-27"
+          className="w-full mt-2 bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
+        />
+      )}
+    </div>
+  )
+};
       const token = localStorage.getItem('kraft_token')
       const response = await fetch(`${API_URL}/api/upload`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {},
@@ -548,6 +640,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setEditPkgIsBespoke(pkg.isBespoke || false)
     setEditPkgCategory(pkg.category || 'standard')
     setEditPkgWeatherCity(pkg.weatherCity || '')
+    setEditPkgYear(pkg.year || '')
     setEditPkgCategoryIds(pkg.categoryIds || [])
     setEditPkgCities(Array.isArray(pkg.cities) ? pkg.cities : [])
     setEditPkgFormItinerary(pkg.itinerary || [])
@@ -632,6 +725,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       itinerary: editPkgFormItinerary,
       isBespoke: editPkgIsBespoke,
       weatherCity: editPkgWeatherCity.trim(),
+      year: editPkgYear.trim(),
       categoryIds: editPkgCategoryIds,
       cities: editPkgCities
     }
@@ -818,6 +912,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
       exclusions: pkgExclusions,
       isBespoke: bespokeMode,
       weatherCity: pkgWeatherCity.trim(),
+      year: pkgYear.trim(),
       categoryIds: pkgCategoryIds,
       cities: pkgCities
     }
@@ -915,6 +1010,7 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
     setPkgCustomCountry('')
     setPkgCities([])
     setPkgWeatherCity('')
+    setPkgYear('')
     setPkgCategory('standard')
     setPkgSlots('15')
     setPkgCategoryIds([])
@@ -1827,6 +1923,10 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">Promo Badge</span>
                       <span className="font-bold text-amber-700">{selectedPackage.ctaBadge || 'None'}</span>
                     </div>
+                    <div className="p-2.5 bg-stone-50 rounded-xl border border-stone-200">
+                      <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">Year Badge</span>
+                      <span className="font-bold text-stone-800">{selectedPackage.year || 'None'}</span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -2270,19 +2370,22 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                       )}
                     </div>
 
-                    {/* Destination / Weather City */}
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                        Weather City / Region (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={pkgWeatherCity}
-                        onChange={(e) => setPkgWeatherCity(e.target.value)}
-                        placeholder="e.g. Shillong, Srinagar, Leh, Bali, Kyoto (leave empty to auto-detect from package title)"
-                        className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                      />
-                      <p className="text-[10px] text-stone-400 mt-1">Controls the 12-month climate guide displayed on the customer site package page.</p>
+                    {/* Destination / Weather City & Year Badge */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="md:col-span-2">
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                          Weather City / Region (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={pkgWeatherCity}
+                          onChange={(e) => setPkgWeatherCity(e.target.value)}
+                          placeholder="e.g. Shillong, Srinagar, Leh, Bali, Kyoto (leave empty to auto-detect from package title)"
+                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                        />
+                        <p className="text-[10px] text-stone-400 mt-1">Controls the 12-month climate guide displayed on the customer site package page.</p>
+                      </div>
+                      <YearBadgeSelect value={pkgYear} onChange={setPkgYear} />
                     </div>
 
                     {/* Scheduled Departure Toggle & Repeatable Date Ranges */}
@@ -3419,19 +3522,22 @@ export default function PackagesPage({ packages, setPackages, groupDepartures = 
                         )
                       })()}
 
-                      {/* Destination / Weather City */}
-                      <div>
-                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                          Weather City / Region (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          value={editPkgWeatherCity}
-                          onChange={(e) => setEditPkgWeatherCity(e.target.value)}
-                          placeholder="e.g. Shillong, Srinagar, Leh, Bali, Kyoto (leave empty to auto-detect from package title)"
-                          className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
-                        />
-                        <p className="text-[10px] text-stone-400 mt-1">Controls the 12-month climate guide displayed on the customer site package page.</p>
+                      {/* Destination / Weather City & Year Badge */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="md:col-span-2">
+                          <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                            Weather City / Region (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={editPkgWeatherCity}
+                            onChange={(e) => setEditPkgWeatherCity(e.target.value)}
+                            placeholder="e.g. Shillong, Srinagar, Leh, Bali, Kyoto (leave empty to auto-detect from package title)"
+                            className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2.5 text-xs text-stone-800 outline-none"
+                          />
+                          <p className="text-[10px] text-stone-400 mt-1">Controls the 12-month climate guide displayed on the customer site package page.</p>
+                        </div>
+                        <YearBadgeSelect value={editPkgYear} onChange={setEditPkgYear} />
                       </div>
 
                       {specialityCategories.length > 0 && (
