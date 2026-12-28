@@ -205,11 +205,51 @@ export default function SettingsPage({
     e.target.value = ''
   }
 
+  const HERO_VIDEO_MAX_BYTES = 20 * 1024 * 1024
+  const HERO_VIDEO_MAX_SECONDS = 30
+
+  const getVideoDurationSeconds = (file) => new Promise((resolve) => {
+    if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') {
+      resolve(null)
+      return
+    }
+    const video = document.createElement('video')
+    const objectUrl = URL.createObjectURL(file)
+    const cleanup = () => {
+      video.onloadedmetadata = null
+      video.onerror = null
+      URL.revokeObjectURL(objectUrl)
+    }
+    video.preload = 'metadata'
+    video.onloadedmetadata = () => {
+      const duration = Number.isFinite(video.duration) ? video.duration : null
+      cleanup()
+      resolve(duration)
+    }
+    video.onerror = () => {
+      cleanup()
+      resolve(null)
+    }
+    video.src = objectUrl
+  })
+
   const handleHeroVideoUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 50 * 1024 * 1024) {
-      if (addNotification) addNotification('Video must be under 50MB', 'error')
+    const isAllowedFormat = ['video/mp4', 'video/webm'].includes(file.type) || /\.(mp4|webm)$/i.test(file.name || '')
+    if (!isAllowedFormat) {
+      if (addNotification) addNotification('Only MP4 and WebM video files are allowed', 'error')
+      e.target.value = ''
+      return
+    }
+    if (file.size > HERO_VIDEO_MAX_BYTES) {
+      if (addNotification) addNotification('Hero video must be under 20MB', 'error')
+      e.target.value = ''
+      return
+    }
+    const duration = await getVideoDurationSeconds(file)
+    if (duration !== null && duration > HERO_VIDEO_MAX_SECONDS) {
+      if (addNotification) addNotification(`Hero video must be ${HERO_VIDEO_MAX_SECONDS} seconds or shorter`, 'error')
       e.target.value = ''
       return
     }
@@ -1445,10 +1485,10 @@ export default function SettingsPage({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                       <div>
                         <label className="block text-xs font-bold text-stone-700">Background Video (MP4 / WebM)</label>
-                        <p className="text-[11px] text-stone-400">Plays silently in a continuous loop behind the hero headline.</p>
+                        <p className="text-[11px] text-stone-400">Plays silently in a continuous loop behind the hero headline. Max 30s, under 20MB.</p>
                       </div>
                       <label className="inline-flex items-center px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors shrink-0">
-                        Upload Video (Max 50MB)
+                        Upload Video (Max 20MB, 30s)
                         <input type="file" accept="video/mp4,video/webm" onChange={handleHeroVideoUpload} className="hidden" />
                       </label>
                     </div>

@@ -190,4 +190,73 @@ describe('SettingsPage Dirty Tracking & Save Confirmation Modal', () => {
     expect(screen.queryByRole('button', { name: /Remove image/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Save CTA Changes \(2\)/i })).not.toBeDisabled()
   })
+
+  it('enforces 20MB size limit, 30s duration limit, and MP4/WebM format on hero video upload', async () => {
+    const addNotification = vi.fn()
+    const videoSettings = {
+      ...initialSettings,
+      heroSection: {
+        ...initialSettings.heroSection,
+        mediaType: 'video',
+        videoUrl: '',
+      },
+    }
+
+    const { container } = render(
+      <SettingsPage
+        settings={videoSettings}
+        setSettings={vi.fn()}
+        user={mockUser}
+        addNotification={addNotification}
+      />
+    )
+
+    // Switch to Hero & Branding tab if needed, or locate the video file input
+    const heroTabBtn = screen.queryByRole('button', { name: /Hero/i })
+    if (heroTabBtn) fireEvent.click(heroTabBtn)
+
+    const fileInput = container.querySelector('input[type="file"][accept="video/mp4,video/webm"]')
+    expect(fileInput).not.toBeNull()
+
+    // 1. Reject unsupported format
+    const badFormatFile = new File(['abc'], 'clip.mov', { type: 'video/quicktime' })
+    fireEvent.change(fileInput, { target: { files: [badFormatFile] } })
+    expect(addNotification).toHaveBeenCalledWith('Only MP4 and WebM video files are allowed', 'error')
+
+    // 2. Reject > 20MB
+    const bigFile = new File(['x'], 'hero.mp4', { type: 'video/mp4' })
+    Object.defineProperty(bigFile, 'size', { value: 21 * 1024 * 1024 })
+    fireEvent.change(fileInput, { target: { files: [bigFile] } })
+    expect(addNotification).toHaveBeenCalledWith('Hero video must be under 20MB', 'error')
+
+    // 3. Reject > 30s duration
+    const origCreateObjectURL = URL.createObjectURL
+    const origRevokeObjectURL = URL.revokeObjectURL
+    const origCreateElement = document.createElement.bind(document)
+    URL.createObjectURL = vi.fn(() => 'blob:mock-hero-video')
+    URL.revokeObjectURL = vi.fn()
+
+    const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation((tagName) => {
+      const el = origCreateElement(tagName)
+      if (tagName === 'video') {
+        Object.defineProperty(el, 'duration', { value: 45, configurable: true })
+        setTimeout(() => {
+          el.onloadedmetadata?.()
+        }, 0)
+      }
+      return el
+    })
+
+    const longFile = new File(['x'], 'hero-long.mp4', { type: 'video/mp4' })
+    Object.defineProperty(longFile, 'size', { value: 5 * 1024 * 1024 })
+    fireEvent.change(fileInput, { target: { files: [longFile] } })
+
+    await waitFor(() => {
+      expect(addNotification).toHaveBeenCalledWith('Hero video must be 30 seconds or shorter', 'error')
+    })
+
+    createElementSpy.mockRestore()
+    URL.createObjectURL = origCreateObjectURL
+    URL.revokeObjectURL = origRevokeObjectURL
+  })
 })
