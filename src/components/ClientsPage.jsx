@@ -1732,7 +1732,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Full Name <span className="text-rose-500">*</span></label>
                   <input
@@ -1777,7 +1777,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                     Total Guests: {(Math.max(1, parseInt(editAdults, 10) || 1)) + (Math.max(0, parseInt(editChildren, 10) || 0))}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Travel Destination</label>
                     <input
@@ -1816,7 +1816,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               {/* Preferences Section */}
               <div className="border-t border-stone-100 pt-3">
                 <h4 className="text-xs font-bold text-stone-900 mb-2">Traveler Preferences Matrix</h4>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Preferred Airline</label>
                     <input
@@ -1840,7 +1840,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
                     </select>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4 mt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Lodging Preference</label>
                     <input
@@ -1871,7 +1871,7 @@ export default function ClientsPage({ clients = [], setClients, bookings = [], i
               {/* Compliance Passport Section */}
               <div className="border-t border-stone-100 pt-3">
                 <h4 className="text-xs font-bold text-stone-900 mb-2">Compliance Passport Details</h4>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Passport Number</label>
                     <input

@@ -2243,7 +2243,7 @@ export default function NavigationPage({ token, addNotification, user }) {
                           {/* ── DROPDOWN POPUP: Group Tours (Exact 1:1 match to Customer Site Image 3) ── */}
                           {isOpen && item.type === 'dropdown' && (
                             <div
-                              className="absolute top-full left-0 mt-2 z-50 bg-white/[0.98] backdrop-blur-2xl border border-stone-200/90 rounded-2xl shadow-2xl shadow-stone-950/40 p-4 min-w-[290px] max-w-[340px] text-stone-900 animate-in fade-in slide-in-from-top-1 duration-150"
+                              className="absolute top-full left-0 mt-2 z-50 bg-white/[0.98] backdrop-blur-2xl border border-stone-200/90 rounded-2xl shadow-2xl shadow-stone-950/40 p-4 w-[calc(100vw-2rem)] sm:w-[320px] max-w-[340px] text-stone-900 animate-in fade-in slide-in-from-top-1 duration-150"
                               onMouseEnter={() => setPreviewOpenNavId(item.id)}
                             >
                               {/* Menu Title Bar */}
@@ -2668,7 +2668,7 @@ export default function NavigationPage({ token, addNotification, user }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider">Region / Continent *</label>
                   <select
@@ -2764,7 +2764,7 @@ export default function NavigationPage({ token, addNotification, user }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-stone-700">Category / Region</label>
                   <select

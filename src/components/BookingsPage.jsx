@@ -1909,7 +1909,7 @@ export default function BookingsPage({
                         onChange={(e) => setNewClientEmail(e.target.value)}
                         className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
                       />
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           type="text"
                           placeholder="Phone (e.g. +1 555-0199)"
@@ -2053,7 +2053,7 @@ export default function BookingsPage({
                   )
                 })()}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1.5">Payment Method</label>
                     <select

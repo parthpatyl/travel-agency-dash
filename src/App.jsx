@@ -1331,7 +1331,7 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FDFCF7] text-stone-800 font-sans flex antialiased">
+    <div className="min-h-screen bg-[#FDFCF7] text-stone-800 font-sans flex antialiased overflow-x-clip">
       {/* Mobile sidebar backdrop */}
       <div
         className={`sidebar-backdrop ${sidebarOpen ? 'open' : ''} lg:hidden`}
@@ -1413,11 +1413,11 @@ function App() {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Header */}
-        <header className="h-16 sm:h-20 border-b border-stone-200/50 px-4 sm:px-6 lg:px-8 flex items-center justify-between shrink-0 bg-[#FDFCF7]/80 backdrop-blur-md sticky top-0 z-20 gap-3">
+        <header className="h-16 sm:h-20 border-b border-stone-200/50 px-3 sm:px-6 lg:px-8 flex items-center justify-between shrink-0 bg-[#FDFCF7]/80 backdrop-blur-md sticky top-0 z-20 gap-2 sm:gap-3">
           {/* Mobile Hamburger Button */}
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden p-2 -ml-1 rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-800 transition-all shrink-0"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center -ml-1 rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-800 transition-all shrink-0"
             aria-label="Toggle sidebar"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1431,9 +1431,9 @@ function App() {
 
           {/* Search bar (auto-hidden when any modal is active) */}
           {!hasActiveModal ? (
-            <div className="relative flex-1 max-w-96">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                <svg className="h-4.5 w-4.5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="relative flex-1 min-w-0 max-w-96">
+              <span className="absolute inset-y-0 left-0 pl-3 sm:pl-3.5 flex items-center pointer-events-none">
+                <svg className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </span>
@@ -1443,7 +1443,7 @@ function App() {
                 placeholder="Search bookings, clients, packages... (⌘K)"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 pl-11 pr-4 text-xs text-stone-800 placeholder-stone-400 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all duration-300"
+                className="w-full min-w-0 bg-white border border-stone-200 focus:border-amber-500 rounded-xl py-2.5 pl-9 sm:pl-11 pr-3 sm:pr-4 text-xs text-stone-800 placeholder-stone-400 outline-none focus:ring-2 focus:ring-amber-500/20 transition-all duration-300 min-h-[44px]"
               />
             </div>
           ) : (
@@ -1451,7 +1451,7 @@ function App() {
           )}
 
           {/* Interactive User & Notification Controls */}
-          <div className="flex items-center gap-5 relative">
+          <div className="flex items-center gap-2 sm:gap-5 relative shrink-0">
             {/* Server Status Badge & Dropdown */}
             <div className="relative" ref={statusRef}>
               <button
@@ -1501,7 +1501,7 @@ function App() {
 
               {/* Status Dropdown Card */}
               {showStatusDropdown && (
-                <div className="absolute right-0 mt-3.5 w-80 bg-white border border-stone-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="fixed sm:absolute left-4 right-4 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-3.5 sm:w-80 bg-white border border-stone-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                   <div className="p-4 border-b border-stone-100 flex items-center justify-between">
                     <h5 className="font-bold text-stone-900 text-xs">Backend Connection</h5>
                     <button
@@ -1748,7 +1748,7 @@ function App() {
           {activeTab === 'dashboard' && (
             <>
               {/* Simplified 4-KPI Overview Strip */}
-              <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                 {[
                   {
                     label: 'This Month Revenue',
@@ -2361,7 +2361,7 @@ function App() {
       />
 
       {/* Toast notifications — bottom-right, fixed, sharp 0px */}
-      <div className="fixed bottom-4 right-4 z-[110] space-y-2 pointer-events-none" aria-live="polite">
+      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:max-w-sm z-[110] space-y-2 pointer-events-none" aria-live="polite">
         {toasts.map(t => {
           const toastStyles = t.type === 'error'
             ? 'bg-white border-rose-300 border-l-rose-600 text-rose-900'

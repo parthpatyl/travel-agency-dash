@@ -1843,8 +1843,8 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                       </div>
                     )}
                     <form onSubmit={handleAddItineraryDay} className="space-y-3">
-                      <div className="grid grid-cols-3 gap-2">
-                        <div className="col-span-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="sm:col-span-1">
                           <label className="block text-[9px] font-bold text-stone-400 uppercase tracking-wider mb-1">Day No.</label>
                           <input
                             type="number"
@@ -1855,7 +1855,7 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                             className="w-full bg-stone-50 border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
                           />
                         </div>
-                        <div className="col-span-2">
+                        <div className="sm:col-span-2">
                           <label className="block text-[9px] font-bold text-stone-400 uppercase tracking-wider mb-1">Title Header</label>
                           <input
                             type="text"
@@ -2619,7 +2619,7 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                   <div className="space-y-4">
                     <div>
                       <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-2">Package Inclusions Selection</label>
-                      <div className="grid grid-cols-2 gap-2 bg-stone-50 p-3 rounded-xl border border-stone-200">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-stone-50 p-3 rounded-xl border border-stone-200">
                         <label className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
                           <input
                             type="checkbox"
@@ -2887,8 +2887,8 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                     {editingPkgFormDayIdx === null && (
                       <div className="pt-2 border-t border-stone-200/60 space-y-2">
                         <h5 className="text-[11px] font-bold text-stone-700">+ Add Next Itinerary Day (Day {pkgFormDayNum})</h5>
-                        <div className="grid grid-cols-3 gap-2">
-                          <div className="col-span-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="sm:col-span-1">
                             <label className="block text-[9px] font-bold text-stone-400 uppercase tracking-wider mb-1">Day No.</label>
                             <input
                               type="number"
@@ -2898,7 +2898,7 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                               className="w-full bg-white border border-stone-200 focus:border-amber-500 rounded-lg p-2 text-xs text-stone-800 outline-none"
                             />
                           </div>
-                          <div className="col-span-2">
+                          <div className="sm:col-span-2">
                             <label className="block text-[9px] font-bold text-stone-400 uppercase tracking-wider mb-1">Day Title</label>
                             <input
                               type="text"
@@ -3691,7 +3691,7 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                     <div className="space-y-4">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-2">Package Inclusions Selection</label>
-                        <div className="grid grid-cols-2 gap-2 bg-stone-50 p-3 rounded-xl border border-stone-200">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-stone-50 p-3 rounded-xl border border-stone-200">
                           <label className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
                             <input
                               type="checkbox"
@@ -3959,8 +3959,8 @@ function CompareAtPriceField({ currency, basePrice, value, onChange, disabled })
                       {editingEditPkgFormDayIdx === null && (
                         <div className="pt-2 border-t border-stone-200/60 space-y-2">
                           <h5 className="text-[11px] font-bold text-stone-700">+ Add Next Itinerary Day (Day {editPkgFormDayNum})</h5>
-                          <div className="grid grid-cols-3 gap-2">
-                            <div className="col-span-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div className="sm:col-span-1">
                               <label className="block text-[9px] font-bold text-stone-400 uppercase tracking-wider mb-1">Day No.</label>
                               <input
                                 type="number"
