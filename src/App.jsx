@@ -114,6 +114,25 @@ export const TAB_PATH_MAP = {
   groupDepartures: '/group-departures'
 }
 
+const BASE_DOCUMENT_TITLE = 'KRAFT YOUR TRIP | Dashboard'
+
+const TAB_TITLE_MAP = {
+  dashboard: '',
+  enquiries: 'Enquiries',
+  bookings: 'Bookings',
+  corporateLeads: 'Corporate Bookings',
+  clients: 'Clients',
+  packages: 'Packages',
+  reports: 'Reports',
+  testimonials: 'Testimonials',
+  settings: 'Website',
+  navigation: 'Navigation',
+  team: 'Team',
+  approvals: 'Approvals',
+  corporatePackages: 'Corporate Tours',
+  groupDepartures: 'Group Departures'
+}
+
 export const PATH_TAB_MAP = Object.entries(TAB_PATH_MAP).reduce((acc, [tab, path]) => {
   acc[path] = tab
   acc[path.replace('-', '')] = tab
@@ -241,6 +260,15 @@ function App() {
   const [token, setToken] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [authNotice, setAuthNotice] = useState('')
+
+  useEffect(() => {
+    if (!user) {
+      document.title = `Sign In | ${BASE_DOCUMENT_TITLE}`
+      return
+    }
+    const sectionTitle = TAB_TITLE_MAP[activeTab]
+    document.title = sectionTitle ? `${sectionTitle} | ${BASE_DOCUMENT_TITLE}` : BASE_DOCUMENT_TITLE
+  }, [activeTab, user])
   
   const authHeaders = useCallback(() => ({
     'Content-Type': 'application/json',
