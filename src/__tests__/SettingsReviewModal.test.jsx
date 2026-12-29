@@ -1,8 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
-import SettingsPage from '../components/SettingsPage'
+import TestimonialsPage from '../components/TestimonialsPage'
 
-describe('SettingsPage Guest Review Modal', () => {
+describe('TestimonialsPage Guest Review Modal', () => {
   it('supports avatar/gallery uploads, searchable package dropdown + custom trip, and segmented 1-5 pill rating', () => {
     const setTestimonials = vi.fn()
     const packages = [
@@ -11,9 +11,7 @@ describe('SettingsPage Guest Review Modal', () => {
     ]
 
     render(
-      <SettingsPage
-        settings={{}}
-        setSettings={vi.fn()}
+      <TestimonialsPage
         testimonials={[]}
         setTestimonials={setTestimonials}
         packages={packages}
@@ -22,7 +20,6 @@ describe('SettingsPage Guest Review Modal', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Reviews/i }))
     fireEvent.click(screen.getByRole('button', { name: /\+ Add Review/i }))
 
     // Image upload controls present

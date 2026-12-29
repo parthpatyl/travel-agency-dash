@@ -2310,8 +2310,6 @@ function App() {
             <SettingsPage 
               settings={settings}
               setSettings={setSettings}
-              testimonials={testimonials}
-              setTestimonials={setTestimonials}
               addNotification={addNotification}
               packages={packages}
               user={user}
