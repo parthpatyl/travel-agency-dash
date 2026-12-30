@@ -7,6 +7,7 @@ import {
   getPackageUrl
 } from '../utils/commsPipeline'
 import EmailPreviewModal from './EmailPreviewModal'
+import EnquiryFormModal from './EnquiryFormModal'
 import useModalFocusTrap from '../utils/useModalFocusTrap'
 import { formatCurrency } from '../utils/currency'
 
@@ -89,7 +90,9 @@ export default function EnquiryDetailModal({
   setBookingDraft,
   setActiveTab,
   packages = [],
+  canEdit = false,
   canDelete = false,
+  onUpdated,
   onDeleted
 }) {
   const [enquiry, setEnquiry] = useState(null)
@@ -97,6 +100,7 @@ export default function EnquiryDetailModal({
   const [error, setError] = useState(null)
   const [copied, setCopied] = useState(false)
   const [showEmailPreview, setShowEmailPreview] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const modalRef = useModalFocusTrap(isOpen)
@@ -588,6 +592,15 @@ export default function EnquiryDetailModal({
               )}
             </div>
             <div className="flex items-center gap-3">
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(true)}
+                  className="px-4 py-2 border border-stone-200 text-stone-700 hover:bg-stone-100 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                >
+                  Edit Enquiry
+                </button>
+              )}
               <button
                 onClick={onClose}
                 className="px-4 py-2 border border-stone-200 text-stone-600 hover:bg-stone-50 rounded-xl text-xs font-semibold transition-all cursor-pointer"
@@ -612,6 +625,22 @@ export default function EnquiryDetailModal({
           onClose={() => setShowEmailPreview(false)}
           enquiry={enquiry}
           packages={packages}
+        />
+      )}
+
+      {/* Edit Enquiry Modal */}
+      {showEditModal && enquiry && (
+        <EnquiryFormModal
+          isOpen={showEditModal}
+          onClose={() => setShowEditModal(false)}
+          API_URL={API_URL}
+          authHeaders={() => (token ? { Authorization: `Bearer ${token}` } : {})}
+          addNotification={addNotification}
+          editingEnquiry={enquiry}
+          onUpdated={(updated) => {
+            setEnquiry(updated)
+            if (onUpdated) onUpdated(updated)
+          }}
         />
       )}
     </div>

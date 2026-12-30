@@ -180,6 +180,7 @@ function App() {
   const globalSearchInputRef = useRef(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [selectedEnquiryIdForModal, setSelectedEnquiryIdForModal] = useState(initialRoute.enquiryId)
+  const [enquiryRefreshKey, setEnquiryRefreshKey] = useState(0)
   const [hasActiveModal, setHasActiveModal] = useState(false)
   const isPopstateRef = useRef(false)
 
@@ -2303,6 +2304,7 @@ function App() {
               setClients={setClients}
               packages={packages}
               user={user}
+              refreshKey={enquiryRefreshKey}
               onSelectEnquiry={(id) => {
                 setSelectedEnquiryIdForModal(id)
                 window.history.pushState({ tab: 'enquiries', enquiryId: id }, '', `/enquiries/${id}`)
@@ -2431,7 +2433,9 @@ function App() {
         addNotification={addNotification}
         setBookingDraft={setBookingDraft}
         setActiveTab={setActiveTab}
+        canEdit={roleHas(user?.role, 'write:bookings')}
         canDelete={roleHas(user?.role, 'delete:bookings')}
+        onUpdated={() => setEnquiryRefreshKey((k) => k + 1)}
         packages={packages}
       />
 
